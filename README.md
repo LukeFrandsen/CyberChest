@@ -1,0 +1,106 @@
+# CyberChest
+
+A local cybersecurity workspace with a persistent terminal, read-only file browser,
+Nmap scanner, packet capture viewer, projects, and Markdown journal.
+
+## Download CyberChest 1.1.1
+
+[Download the macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.1.1/CyberChest-1.1.1-arm64.dmg)
+
+[Release notes and checksums](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.1.1)
+
+Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
+drag CyberChest into Applications, choose Replace if prompted, then open the app
+from Applications. Projects and notes are stored separately from the app.
+
+This is an unsigned, unnotarized Apple Silicon build. Install Nmap and Wireshark/TShark
+separately as described below. See [changes](CHANGELOG.md) and the
+[verification report](https://github.com/LukeFrandsen/CyberChest/blob/main/VERIFICATION.md).
+
+## Supported release
+
+macOS is the primary supported platform (Apple Silicon verified in the development
+machine). Linux source support and an AppImage target are provided but are not
+release-verified. Windows is not supported; no Windows installer is advertised.
+The terminal executes commands with your own account's permissions. Only scan or
+capture traffic you are authorized to inspect.
+
+## Install and run
+
+For development, install Node.js 22 or newer, npm, Xcode Command Line Tools on
+macOS (or a C++ build toolchain on Linux), then:
+
+```sh
+npm ci
+npm start
+```
+
+The install step rebuilds node-pty for Electron. If terminal initialization fails,
+run `npm run rebuild`. Nmap and TShark are external tools and are not bundled.
+On macOS install Nmap with `brew install nmap`; install Wireshark from
+https://www.wireshark.org/download.html and install its ChmodBPF component for
+capture permissions. CyberChest detects common application/Homebrew locations,
+including when launched from Finder without your shell's PATH. On Linux install
+Nmap and Wireshark/TShark with your distribution's package manager and configure
+capture permissions using its instructions. Do not run the entire app as root.
+
+A locally built macOS DMG contains CyberChest.app: drag it to Applications and open
+it. Local builds are unsigned and unnotarized; public distribution still needs
+Apple signing/notarization and independent installation testing.
+
+## Use
+
+- **Terminal:** run `pwd` and `echo CYBERCHEST_TEST`; Restart shell terminates the
+  old shell. Current folder follows the shell. Select folders or files to display
+  their full paths; expanding folders does not execute or modify them.
+- **Projects:** create a project, edit its scope and status, open its folder, reuse
+  saved Nmap commands, and view saved scan text. Refresh saved history after saves.
+- **Nmap:** choose a preset or edit a single Nmap command. Run, cancel, inspect the
+  host/port/service table and raw output, and save successful results to a project.
+  Nmap may aggregate closed ports; those remain visible in raw output. Output-file
+  flags are managed by the app. `sudo nmap` commands are placed in the terminal
+  for explicit execution; their output is not tracked by the scan panel.
+- **Journal:** select a project, create/open/edit a note, and save with the button
+  or Cmd/Ctrl+S. Search titles and saved text, export Markdown, or use “Save to open
+  journal entry” after a successful scan. Changing a note's filename creates a copy
+  and preserves the original. Duplicate names are rejected. Switching projects,
+  replacing a dirty note, and closing a dirty editor ask before discarding edits.
+  An external change to an open note blocks overwriting it; copy your edits before
+  reopening that note.
+- **Wireshark:** select an interface, optionally set a BPF filter, start and stop,
+  then save PCAPNG. Open existing captures or search displayed packet text. The
+  table retains 10,000 rows; export includes the whole recording. Live capture
+  stops at 100 MB or one hour. Save before replacing a capture or closing the app.
+
+## Storage and recovery
+
+Projects are normal folders under `~/Documents/CyberChest/projects` (Electron's
+Documents directory), containing `project.json`, `commands.json`, `notes/*.md`,
+`scans/*.txt`, and `files/`. Back up that folder. Notes are not auto-saved. Existing
+note updates and JSON writes use temporary files and atomic replacement; duplicate
+note creation is exclusive. Note saves and project mutations are serialized.
+Temporary packet recordings and scan XML are removed during cleanup. The scan
+panel preserves human-readable output, while structured XML is used to build its
+table. Saved project scans are text files, not replayable scan sessions.
+
+## Tests and packaging
+
+```sh
+npm test
+npm run test:desktop
+npm run dist -- --mac --arm64
+# Linux, on Linux (not verified here): npm run dist -- --linux
+```
+
+Tests include command parsing, XML parsing, traversal/duplicate/stale-write
+protection, concurrent persistence, a loopback Nmap scan, and TShark PCAP-to-PCAPNG
+conversion. Tool integration tests explicitly skip when tools are absent. Packaging
+includes production dependencies and rebuilds native modules. Build artifacts go
+in `dist/`, which is ignored by Git. See the [repository verification report](https://github.com/LukeFrandsen/CyberChest/blob/main/VERIFICATION.md) for actual checks,
+limitations, requirements traceability, and release tasks.
+
+The desktop suite launches a real Electron window with disposable projects, runs
+loopback scans/capture, checks journal workflows, and relaunches to check persistence.
+It needs a logged-in graphical session, Nmap, and TShark capture permissions.
+Set `CYBERCHEST_TEST_APP` to a packaged app executable to run the same checks on
+the distributable. Reports/screenshots are written to ignored `test-results/`.

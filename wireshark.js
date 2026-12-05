@@ -77,10 +77,13 @@ class Capture {
       child.stderr.on('data', data => { state.error = (state.error + data.toString()).slice(-8000); });
       child.once('spawn', () => resolve());
       child.once('error', error => { reject(error); state.error = error.message; });
-      state.done = new Promise(done => child.once('close', code => {
+      state.done = new Promise(done => child.once('close', async code => {
         clearInterval(state.timer); clearTimeout(state.killTimer); flush();
         if (this.active === state) this.active = null;
-        this.send('wireshark:complete', { ok: code === 0 || state.stopped, stopped: state.stopped, live, error: code !== 0 && !state.stopped ? state.error || 'TShark exited with code ' + code : '' });
+        let hasCapture = false;
+        try { hasCapture = (code === 0 || state.stopped) && (await fs.stat(this.file)).size > 0; } catch {}
+        if (!hasCapture) this.file = null;
+        this.send('wireshark:complete', { hasCapture, ok: code === 0 || state.stopped, stopped: state.stopped, live, error: code !== 0 && !state.stopped ? state.error || 'TShark exited with code ' + code : '' });
         done();
       }));
     });

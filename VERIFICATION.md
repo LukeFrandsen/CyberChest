@@ -1,0 +1,132 @@
+# CyberChest 1.1.1 — verification report
+
+Verified December 4, 2026 on an Apple Silicon Mac. This report records observed
+results and known limits; it does not claim that every input or platform is bug-free.
+
+## Automated regression tests
+
+`npm test`: **10 passed, 0 failed, 0 skipped**. The suite was rerun before publishing.
+
+Coverage includes trusted IPC, note creation/read/edit, duplicate prevention,
+external-edit conflicts, path traversal, concurrent JSON mutations, export content
+and cancellation, folder-open errors, malformed-project recovery, command parsing,
+XML host/port/service parsing, incomplete XML, simulated missing Nmap, a real
+loopback scan, and real TShark PCAP import/PCAPNG export. Tool integration tests
+explicitly skip if their external executable is unavailable; both tools were
+available for this verification.
+
+`git diff --check`: passed.
+
+## Desktop acceptance tests
+
+`npm run test:desktop`: **38 checks passed** in the source app and in the packaged
+application launched directly from a read-only mounted DMG. Testing used disposable
+project folders, separate from normal user projects. The suite terminates and
+relaunches the application to verify persistence.
+
+Checks covered all five navigation views, real terminal commands and shell restart,
+directory expansion/collapse and full paths, project/note creation forms, editing,
+search, duplicate protection, dirty-project-switch cancellation, cross-project
+editor clearing, structured and raw Nmap results, saved command/scan history,
+scan-to-journal saving, invalid input, creation-dialog cancellation, failed scans,
+scan cancellation, invalid capture filters, and live nonpromiscuous loopback capture
+with packet display and a saveable stopped recording. All scan/capture targets
+were authorized local loopback targets, including TCP ports 22 and 80.
+
+Reproduce with `npm run test:desktop` in a logged-in graphical session with Nmap,
+TShark, and capture permissions. Set `CYBERCHEST_TEST_APP` to the packaged app's
+executable to test the distributable. Generated reports/screenshots go into ignored
+`test-results/`; they are not required to build or run the app.
+
+## Manual acceptance tests
+
+After installing 1.1.1, the project author confirmed the following worked as
+expected. These are user-reported manual results, separate from automated results.
+
+| Manual workflow | Result |
+| --- | --- |
+| Export a Markdown note and verify the saved contents | Passed |
+| Save a packet capture and reopen it | Passed |
+| Keep editing when closing an unsaved note | Passed |
+| Discard changes when closing an unsaved note | Passed |
+| Open the selected project folder in Finder | Passed |
+
+The installed app was updated from 1.1.0 to 1.1.1 so the corrected dialog controls
+and Export Markdown button were available during these checks.
+
+## Requirements coverage
+
+The existing project specification lists ten core requirements and four stretch
+requirements. Their visible behaviors are covered by the evidence above.
+
+| ID | Behavior | Evidence |
+| --- | --- | --- |
+| M01 | Desktop workspace | Source and packaged launch |
+| M02 | Visible navigation | All tool/workspace views |
+| M03 | Local terminal commands | Real PTY commands and restart |
+| M04 | Expand/collapse local folders | Root and nested directories |
+| M05 | Full selected path | Known folder selection |
+| M06 | Nmap scan/output | Loopback TCP 22/80, raw and structured results |
+| M07 | Create/save journal | Creation form and Save note button |
+| M08 | Journal persistence | Full app exit/relaunch |
+| M09 | Edit existing entry | Reopened saved revision |
+| M10 | Readable scan errors | Invalid target and controlled missing-executable test |
+| S01 | Standalone macOS app | Packaged launch without npm |
+| S02 | Journal search | Saved note-content search |
+| S03 | Markdown export | Automated content/cancel tests and manual export/file inspection |
+| S04 | Scan results in journal | Saved scan text reopened after restart |
+
+Journal entries use the existing portable Markdown format under the user's
+Documents/CyberChest/projects folder. Project metadata and saved commands use JSON.
+The earlier specification's planned journal JSON/application-data description differs
+from this implementation; the tested create/edit/reopen behaviors remain available.
+
+## Build and installer
+
+`npm run dist -- --mac --arm64`: passed with Electron 44.12.1,
+electron-builder 26.18.1, and rebuilt node-pty. The DMG mounted with valid checksums,
+and its app passed the same 38 desktop checks, including native terminal startup,
+loopback scan/capture, and note persistence after restart.
+
+Release artifacts:
+
+- `CyberChest-1.1.1-arm64.dmg`
+- `CyberChest-1.1.1-arm64.dmg.blockmap`
+- `SHA256SUMS.txt`
+
+DMG SHA-256: `881c68f41de184a7a4e28e5163042a0b6b7aec45e851ba267a789aebfc47c927`.
+
+The package is **unsigned and unnotarized**. macOS Apple Silicon is the verified
+release platform. Separate clean-Mac installation/Gatekeeper acceptance, Intel Macs,
+and Linux/AppImage were not tested. Windows is unsupported. Nmap and TShark are
+external dependencies and are not bundled.
+
+## Dependency audit
+
+Audit snapshot: December 4, 2026.
+
+- `npm audit --omit=dev`: **0 findings** in npm production packages.
+- Full `npm audit`: **11 affected development-tool packages** (10 moderate,
+  1 high, 0 critical). The high finding is tar; the remaining moderate chain is
+  legacy glob through the packaging toolchain.
+
+Electron is declared as a development dependency but its patched 44.12.1 runtime
+is bundled. Compatible updates removed the earlier Electron, cross-spawn, fast-uri,
+undici, and minimatch findings. The production audit result does not mean the entire
+development environment is security-clean.
+
+A tar 8 major override broke the native rebuild API and was removed. The compatible
+tar 7 dependency remains; no incompatible override or forced packaging-tool downgrade
+is retained. Use trusted source/build inputs. Upstream build-tool compatibility and
+advisory remediation remain work for a hardened public distribution.
+
+## Remaining limitations and demonstration
+
+File-picker overwrite/cancellation prompts were not all explicitly confirmed by the
+manual tester. Permission-denied capture and forced-kill escalation were not
+reproduced live. Signing/notarization and independent clean-Mac testing remain open.
+
+The project author's stated final submission plan is a **15-minute demonstration
+video and the GitHub repository link**. The existing requirement IDs provide the
+checklist for that demonstration. No additional requirements-document submission is
+assumed by this report.

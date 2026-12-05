@@ -4,6 +4,9 @@ let projects = [];
 let activeProjectId = "";
 let activeDetails = null;
 let currentNote = "";
+let noteProjectId = "", savedNoteContent = "", projectRequest = 0, noteRequest = 0;
+function reportError(message) { byId("global-status").textContent = message || ""; }
+function mayDiscard() { return !noteDirty || confirm("Discard unsaved note changes?"); }
 let noteDirty = false;
 
 function switchTool(tool) {
@@ -23,6 +26,12 @@ function switchTool(tool) {
 document.querySelectorAll(".tool-tab[data-tool]").forEach((tab) => tab.addEventListener("click", () => switchTool(tab.dataset.tool)));
 
 function setActiveProject(id) {
+  if ((id || '') !== activeProjectId) {
+    if (!mayDiscard()) { byId('notes-project').value = activeProjectId; byId('nmap-project').value = activeProjectId; return false; }
+    noteRequest++; currentNote = ''; noteProjectId = ''; noteDirty = false;
+    byId('note-content').value = ''; byId('note-name').value = ''; byId('note-editor').hidden = true;
+    byId('note-list').replaceChildren();
+  }
   activeProjectId = id || "";
   const project = projects.find((item) => item.id === activeProjectId);
   byId("active-project-label").textContent = project ? project.name : "No project selected";
@@ -31,11 +40,13 @@ function setActiveProject(id) {
   byId("notes-project").value = activeProjectId;
   if (byId("save-command")) byId("save-command").disabled = !activeProjectId || !byId("scan-command").value.trim();
   if (byId("save-scan")) byId("save-scan").disabled = !activeProjectId || !scanCompleted;
+  return true;
 }
 
 async function loadProjects(preferredId) {
   const response = await api.listProjects();
-  if (!response.ok) return;
+  if (!response.ok) { reportError(response.error); return; }
+  reportError((response.warnings || []).join("; "));
   projects = response.projects;
   byId("projects-root").textContent = response.root;
   byId("project-count").textContent = projects.length;
@@ -71,9 +82,11 @@ function renderProjectList() {
 }
 
 async function selectProject(id) {
+  const version = ++projectRequest;
   const response = await api.projectDetails(id);
-  if (!response.ok) return;
-  setActiveProject(id);
+  if (version !== projectRequest) return;
+  if (!response.ok) { reportError(response.error); return; }
+  if (!setActiveProject(id)) return;
   activeDetails = response;
   renderProjectList();
   byId("project-empty").hidden = true;
@@ -84,6 +97,7 @@ async function selectProject(id) {
   byId("project-status").value = response.project.status || "Active";
   byId("project-description").value = response.project.description || "";
   byId("project-form-title").textContent = response.project.name;
+  renderHistory(response);
   byId("project-stats").innerHTML = `<div class="stat"><strong>${response.notes.length}</strong>Notes</div><div class="stat"><strong>${response.scans.length}</strong>Scans</div><div class="stat"><strong>${response.commands.length}</strong>Commands</div>`;
 }
 
@@ -97,7 +111,7 @@ byId("create-project-form").addEventListener("submit", async (event) => {
   const response = await api.createProject({ name: byId("new-project-name").value, target: byId("new-project-target").value, description: byId("new-project-description").value, status: "Active" });
   if (!response.ok) { byId("create-project-error").textContent = response.error; return; }
   projectDialog.close();
-  await loadProjects(response.project.id);
+  await loadProjects();
   await selectProject(response.project.id);
 });
 
@@ -107,20 +121,25 @@ byId("project-form").addEventListener("submit", async (event) => {
   byId("project-form-status").textContent = response.ok ? "Saved" : response.error;
   if (response.ok) { await loadProjects(response.project.id); await selectProject(response.project.id); }
 });
-byId("open-project-folder").addEventListener("click", async () => { if (activeProjectId) await api.openProjectFolder(activeProjectId); });
+byId("open-project-folder").addEventListener("click", async () => { if (activeProjectId) { const result = await api.openProjectFolder(activeProjectId); if (!result.ok) reportError(result.error); } });
 
 byId("nmap-project").addEventListener("change", (event) => setActiveProject(event.target.value));
-byId("notes-project").addEventListener("change", async (event) => { setActiveProject(event.target.value); await loadNotesForProject(); });
+byId("notes-project").addEventListener("change", async (event) => { if (setActiveProject(event.target.value)) await loadNotesForProject(); });
 
 async function loadNotesForProject(openName) {
   const list = byId("note-list");
   list.replaceChildren();
   byId("new-note").disabled = !activeProjectId;
   if (!activeProjectId) { byId("notes-empty").hidden = false; byId("note-editor").hidden = true; return; }
-  const response = await api.projectDetails(activeProjectId);
-  if (!response.ok) return;
+  const projectId = activeProjectId;
+  const response = await api.projectDetails(projectId);
+  if (projectId !== activeProjectId) return;
+  if (!response.ok) { reportError(response.error); return; }
   activeDetails = response;
-  response.notes.forEach((name) => {
+  const search = byId("note-search").value.toLowerCase();
+  const entries = await Promise.all(response.notes.map(async name => ({ name, content: search ? (await api.readNote({ projectId, name })).content || "" : "" })));
+  if (projectId !== activeProjectId) return;
+  entries.filter(entry => !search || (entry.name + "\n" + entry.content).toLowerCase().includes(search)).forEach(({name}) => {
     const button = document.createElement("button");
     button.className = "note-item" + (name === currentNote ? " active" : "");
     button.textContent = name;
@@ -132,10 +151,12 @@ async function loadNotesForProject(openName) {
 }
 
 async function openNote(name) {
-  if (noteDirty && !confirm("Discard unsaved note changes?")) return;
-  const response = await api.readNote({ projectId: activeProjectId, name });
-  if (!response.ok) return;
-  currentNote = response.name;
+  if (!mayDiscard()) return;
+  const version = ++noteRequest, projectId = activeProjectId;
+  const response = await api.readNote({ projectId, name });
+  if (version !== noteRequest || projectId !== activeProjectId) return;
+  if (!response.ok) { reportError(response.error); return; }
+  currentNote = response.name; noteProjectId = projectId; savedNoteContent = response.content;
   byId("note-name").value = response.name;
   byId("note-content").value = response.content;
   byId("note-editor").hidden = false;
@@ -146,7 +167,7 @@ async function openNote(name) {
 }
 
 const noteDialog = byId("note-dialog");
-byId("new-note").addEventListener("click", () => { byId("create-note-form").reset(); byId("create-note-error").textContent = ""; noteDialog.showModal(); requestAnimationFrame(() => byId("new-note-name").focus()); });
+byId("new-note").addEventListener("click", () => { if (!mayDiscard()) return; byId("create-note-form").reset(); byId("create-note-error").textContent = ""; noteDialog.showModal(); requestAnimationFrame(() => byId("new-note-name").focus()); });
 byId("create-note-form").addEventListener("submit", async (event) => {
   if (event.submitter?.value === "cancel") return;
   event.preventDefault();
@@ -161,27 +182,29 @@ byId("create-note-form").addEventListener("submit", async (event) => {
 });
 
 async function saveCurrentNote() {
-  if (!activeProjectId) return;
-  const response = await api.saveNote({ projectId: activeProjectId, name: byId("note-name").value, content: byId("note-content").value });
+  if (!noteProjectId || noteProjectId !== activeProjectId) return;
+  const projectId = noteProjectId, originalName = currentNote, content = byId('note-content').value, name = byId('note-name').value;
+  const response = await api.saveNote({ projectId, originalName, expectedContent: savedNoteContent, name, content });
+  if (projectId !== noteProjectId || originalName !== currentNote) return;
   byId("note-save-status").textContent = response.ok ? "Saved" : response.error;
-  if (response.ok) { currentNote = response.name; noteDirty = false; await loadNotesForProject(); }
+  if (response.ok) { currentNote = response.name; savedNoteContent = content; noteDirty = byId("note-content").value !== content || byId("note-name").value !== name; await loadNotesForProject(); }
 }
 byId("save-note").addEventListener("click", saveCurrentNote);
 [byId("note-name"), byId("note-content")].forEach((field) => field.addEventListener("input", () => { noteDirty = true; byId("note-save-status").textContent = "Unsaved changes"; }));
-window.addEventListener("keydown", (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s" && !byId("note-editor").hidden) { event.preventDefault(); saveCurrentNote(); } });
+window.addEventListener("keydown", (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s" && byId("notes-workspace").classList.contains("active") && !byId("note-editor").hidden) { event.preventDefault(); saveCurrentNote(); } });
 
 const terminalStatus = byId("terminal-status"), fileStatus = byId("file-status"), tree = byId("computer-tree"), showHidden = byId("show-hidden");
 const nodes = new Map(); let directory = "/", generation = 0, revealRequest = 0, term, fit, running = false, starting = false;
 function resizeTerminal(){const workspace=byId("terminal-workspace");if(!term||!workspace.classList.contains("active"))return;fit.fit();if(running)api.resizeShell({cols:term.cols,rows:term.rows});}
 function markDirectory(){byId("current-folder").textContent="Shell folder: "+directory;for(const [fullPath,node] of nodes){node.button.classList.toggle("current",fullPath===directory);}}
-function createFolder(name,fullPath,parent){const li=document.createElement("li"),button=document.createElement("button"),children=document.createElement("ul");button.className="folder-button";button.textContent="▸ "+name;button.title=fullPath;children.hidden=true;li.append(button,children);parent.append(li);const node={button,children,name,fullPath,loaded:false,loading:null,generation};nodes.set(fullPath,node);button.addEventListener("click",async()=>{if(!children.hidden){children.hidden=true;button.textContent="▸ "+name;}else await expand(node);});return node;}
-async function expand(node){node.children.hidden=false;node.button.textContent="▾ "+node.name;if(node.loaded)return;if(node.loading)return node.loading;node.loading=(async()=>{node.children.textContent="Loading…";let response;try{response=await api.listDirectory(node.fullPath);}catch(error){response={ok:false,error:error.message};}if(node.generation!==generation)return;node.children.replaceChildren();if(!response.ok){const item=document.createElement("li");item.textContent=response.error;node.children.append(item);return;}for(const entry of response.entries){if(!showHidden.checked&&entry.name.startsWith("."))continue;if(entry.isDirectory)createFolder(entry.name+(entry.isLink?" ↗":""),entry.path,node.children);else{const li=document.createElement("li"),label=document.createElement("span");label.className="file-label";label.textContent=entry.name+(entry.isLink?" ↗":"");label.title=entry.path;li.append(label);node.children.append(li);}}if(!node.children.childElementCount){const empty=document.createElement("li");empty.textContent="(No visible files)";node.children.append(empty);}node.loaded=true;markDirectory();})();try{await node.loading;}finally{node.loading=null;}}
+function createFolder(name,fullPath,parent){const li=document.createElement("li"),button=document.createElement("button"),children=document.createElement("ul");button.className="folder-button";button.textContent="▸ "+name;button.title=fullPath;children.hidden=true;li.append(button,children);parent.append(li);const node={button,children,name,fullPath,loaded:false,loading:null,generation};nodes.set(fullPath,node);button.addEventListener("click",async()=>{byId("selected-path").textContent=fullPath;if(!children.hidden){children.hidden=true;button.textContent="▸ "+name;}else await expand(node);});return node;}
+async function expand(node){node.children.hidden=false;node.button.textContent="▾ "+node.name;if(node.loaded)return;if(node.loading)return node.loading;node.loading=(async()=>{node.children.textContent="Loading…";let response;try{response=await api.listDirectory(node.fullPath);}catch(error){response={ok:false,error:error.message};}if(node.generation!==generation)return;node.children.replaceChildren();if(!response.ok){const item=document.createElement("li");item.textContent=response.error;node.children.append(item);return;}for(const entry of response.entries){if(!showHidden.checked&&entry.name.startsWith("."))continue;if(entry.isDirectory)createFolder(entry.name+(entry.isLink?" ↗":""),entry.path,node.children);else{const li=document.createElement("li"),label=document.createElement("span");label.className="file-label";label.tabIndex=0;label.addEventListener("click",()=>byId("selected-path").textContent=entry.path);label.addEventListener("keydown",event=>{if(event.key==="Enter")byId("selected-path").textContent=entry.path;});label.textContent=entry.name+(entry.isLink?" ↗":"");label.title=entry.path;li.append(label);node.children.append(li);}}if(!node.children.childElementCount){const empty=document.createElement("li");empty.textContent="(No visible files)";node.children.append(empty);}node.loaded=true;markDirectory();})();try{await node.loading;}finally{node.loading=null;}}
 async function revealDirectory(scroll=false){const request=++revealRequest,target=directory,version=generation;let fullPath="/",node=nodes.get("/");if(!node)return;await expand(node);for(const part of target.split("/").filter(Boolean)){if(version!==generation||request!==revealRequest)return;fullPath=fullPath==="/"?"/"+part:fullPath+"/"+part;node=nodes.get(fullPath);if(!node){fileStatus.textContent="Some of this path is hidden or inaccessible.";return;}await expand(node);}markDirectory();if(scroll)node.button.scrollIntoView({block:"nearest"});}
 async function resetTree(){generation++;nodes.clear();tree.replaceChildren();createFolder("Computer /","/",tree);await revealDirectory();}
 byId("reveal-folder").addEventListener("click",()=>revealDirectory(true));byId("refresh-tree").addEventListener("click",resetTree);showHidden.addEventListener("change",resetTree);
-async function startTerminal(){if(!api||!term||running||starting)return;starting=true;terminalStatus.textContent="Starting shell…";try{const response=await api.startShell();if(!response.ok)throw new Error(response.error);running=true;directory=response.directory;terminalStatus.textContent="Shell running";resizeTerminal();await resetTree();term.focus();}catch(error){terminalStatus.textContent="Shell could not start";term.writeln("\r\n"+error.message.replace(/\n/g,"\r\n"));}finally{starting=false;}}
-byId("restart-terminal").addEventListener("click",()=>{if(!running)startTerminal();});
-if(!api||!window.Terminal||!window.FitAddon){terminalStatus.textContent="Open with npm start after running npm install.";}else{term=new Terminal({cursorBlink:true,fontSize:14,fontFamily:"Menlo, Monaco, Consolas, monospace",scrollback:5000,theme:{background:"#050505",foreground:"#ead5c6",cursor:"#ff8a3d",selectionBackground:"#7a351580"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(byId("terminal-screen"));const unsub=[api.onData((data)=>term.write(data)),api.onExit((code)=>{running=false;terminalStatus.textContent="Shell exited ("+code+")";}),api.onDirectory(({directory:next})=>{directory=next;markDirectory();revealDirectory();}),api.onDirectoryError((message)=>fileStatus.textContent=message)];term.onData((data)=>{if(running)for(let i=0;i<data.length;i+=16384)api.writeShell(data.slice(i,i+16384));});const observer=new ResizeObserver(resizeTerminal);observer.observe(byId("terminal-screen"));window.addEventListener("beforeunload",()=>{observer.disconnect();unsub.forEach((fn)=>fn());term.dispose();});startTerminal();}
+async function startTerminal(restart=false){if(!api||!term||(!restart&&running)||starting)return;starting=true;terminalStatus.textContent="Starting shell…";try{const response=await api.startShell(restart);if(!response.ok)throw new Error(response.error);running=true;directory=response.directory;terminalStatus.textContent="Shell running";resizeTerminal();await resetTree();term.focus();}catch(error){terminalStatus.textContent="Shell could not start";term.writeln("\r\n"+error.message.replace(/\n/g,"\r\n"));}finally{starting=false;}}
+byId("restart-terminal").addEventListener("click",()=>{if(!starting&&(!running||confirm("Restart the shell and stop its current command?")))startTerminal(true);});
+if(!api||!window.Terminal||!window.FitAddon){terminalStatus.textContent="Open with npm start after running npm install.";}else{term=new Terminal({cursorBlink:true,fontSize:14,fontFamily:"Menlo, Monaco, Consolas, monospace",scrollback:5000,theme:{background:"#050505",foreground:"#ead5c6",cursor:"#ff8a3d",selectionBackground:"#7a351580"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(byId("terminal-screen"));const unsub=[api.onData((data)=>term.write(data)),api.onExit((code)=>{running=false;terminalStatus.textContent="Shell exited ("+code+")";}),api.onDirectory(({directory:next})=>{directory=next;markDirectory();revealDirectory();}),api.onDirectoryError((message)=>fileStatus.textContent=message)];term.onData((data)=>{if(running)for(let i=0;i<data.length;i+=16384)api.writeShell(data.slice(i,i+16384));});const observer=new ResizeObserver(resizeTerminal);observer.observe(byId("terminal-screen"));startTerminal();}
 
 const scanTarget=byId("scan-target"),scanType=byId("scan-type"),scanButton=byId("scan-button"),cancelScan=byId("cancel-scan"),scanCommand=byId("scan-command"),scanStatus=byId("scan-status"),scanOutput=byId("scan-output");let scanRunning=false,previewVersion=0,scanCompleted=false,commandEdited=false,lastScanCommand="",lastScanTarget="";
 const explanations={basic:"A balanced first look using Nmap's default selection of common ports.",quick:"A faster scan of fewer common ports using -T4 and -F.",service:"Adds -sV to identify services and version information on open ports.",ports:"Adds -p- to test every TCP port; this can take considerably longer.","operating-system":"Adds -O to estimate the operating system; elevated privileges may be required."};
@@ -193,12 +216,49 @@ function setScanRunning(value){scanRunning=value;scanCommand.disabled=value;byId
   commandEdited=false;
   updateCommandPreview();
 }));
-scanButton.addEventListener("click",async()=>{if(scanRunning)return;setScanRunning(true);scanCompleted=false;byId("save-scan").disabled=true;scanStatus.textContent="Starting scan…";scanOutput.textContent="$ "+scanCommand.value+"\n\n";lastScanCommand=scanCommand.value;lastScanTarget=scanTarget.value;let response;try{response=await api.startNmap({command:lastScanCommand});}catch(error){response={ok:false,error:error.message};}if(!response.ok){setScanRunning(false);scanStatus.textContent=response.error;scanOutput.textContent=response.error;return;}if(response.terminal){setScanRunning(false);if(!running)await startTerminal();if(!running){scanStatus.textContent="Start the terminal shell and try again.";return;}switchTool("terminal");api.writeShell(response.command);scanStatus.textContent="Command placed in Terminal. Press Enter at the shell prompt to run; output and password entry stay in Terminal.";scanOutput.textContent=scanStatus.textContent;return;}scanStatus.textContent=scanRunning?"Scan running…":scanStatus.textContent;});
+scanButton.addEventListener("click",async()=>{if(scanRunning)return;setScanRunning(true);scanCompleted=false;byId("save-scan").disabled=true;scanStatus.textContent="Starting scan…";byId("scan-results").replaceChildren();scanOutput.textContent="$ "+scanCommand.value+"\n\n";lastScanCommand=scanCommand.value;lastScanTarget=scanTarget.value;let response;try{response=await api.startNmap({command:lastScanCommand});}catch(error){response={ok:false,error:error.message};}if(!response.ok){setScanRunning(false);scanStatus.textContent=response.error;scanOutput.textContent=response.error;return;}if(response.terminal){setScanRunning(false);if(!running)await startTerminal();if(!running){scanStatus.textContent="Start the terminal shell and try again.";return;}switchTool("terminal");api.writeShell(response.command);scanStatus.textContent="Command placed in Terminal. Press Enter at the shell prompt to run; output and password entry stay in Terminal.";scanOutput.textContent=scanStatus.textContent;return;}scanStatus.textContent=scanRunning?"Scan running…":scanStatus.textContent;});
 scanCommand.addEventListener("input",()=>{commandEdited=true;++previewVersion;byId("save-command").disabled=!activeProjectId||!scanCommand.value.trim();});
 byId("reset-command").addEventListener("click",()=>{commandEdited=false;updateCommandPreview();});
-cancelScan.addEventListener("click",async()=>{cancelScan.disabled=true;scanStatus.textContent="Stopping scan…";await api.cancelNmap();});
+cancelScan.addEventListener("click",async()=>{cancelScan.disabled=true;scanStatus.textContent="Stopping scan…";const result=await api.cancelNmap();if(!result.ok){scanStatus.textContent=result.error;cancelScan.disabled=!scanRunning;}});
 byId("save-command").addEventListener("click",async()=>{if(!activeProjectId)return;const response=await api.saveCommand({projectId:activeProjectId,command:scanCommand.value,description:explanations[scanType.value]});scanStatus.textContent=response.ok?"Command saved to project.":response.error;});
 byId("save-scan").addEventListener("click",async()=>{if(!activeProjectId||!scanCompleted)return;const response=await api.saveScan({projectId:activeProjectId,target:lastScanTarget,command:lastScanCommand,output:scanOutput.textContent});scanStatus.textContent=response.ok?"Scan saved as "+response.name:response.error;if(response.ok)await loadProjects(activeProjectId);});
-const nmapUnsub=[api.onNmapOutput(({stream,text})=>{scanOutput.textContent+=(stream==="stderr"?"[error] ":"")+text;scanOutput.scrollTop=scanOutput.scrollHeight;}),api.onNmapComplete((result)=>{setScanRunning(false);scanCompleted=!result.cancelled;if(result.cancelled){scanStatus.textContent="Scan cancelled.";scanOutput.textContent+="\n[Scan cancelled]\n";}else if(result.ok)scanStatus.textContent="Scan completed successfully.";else scanStatus.textContent=result.error||"Scan exited with code "+result.code+".";byId("save-scan").disabled=!scanCompleted||!activeProjectId;})];
-window.addEventListener("beforeunload",()=>nmapUnsub.forEach((fn)=>fn()));
+const nmapUnsub=[api.onNmapOutput(({stream,text})=>{scanOutput.textContent+=(stream==="stderr"?"[error] ":"")+text;scanOutput.scrollTop=scanOutput.scrollHeight;}),api.onNmapComplete((result)=>{setScanRunning(false);scanCompleted=result.ok && !result.cancelled; renderScanResults(result.hosts || [], result.parseError);if(result.cancelled){scanStatus.textContent="Scan cancelled.";scanOutput.textContent+="\n[Scan cancelled]\n";}else if(result.ok)scanStatus.textContent="Scan completed successfully.";else scanStatus.textContent=result.error||"Scan exited with code "+result.code+".";byId("save-scan").disabled=!scanCompleted||!activeProjectId;})];
+
 loadProjects().then(updateCommandPreview);
+
+function renderScanResults(hosts, error) {
+  const table = byId('scan-results'); table.replaceChildren();
+  for (const host of hosts) {
+    const rows = host.ports.length ? host.ports : [{ port: '—', protocol: '', state: host.state, service: 'No individual ports reported', version: '' }];
+    for (const port of rows) {
+      const tr = document.createElement('tr');
+      for (const value of [host.addresses.join(', '), host.names.join(', '), port.port + (port.protocol ? '/' + port.protocol : ''), port.state, port.service, port.version]) {
+        const td = document.createElement('td'); td.textContent = value; tr.append(td);
+      }
+      table.append(tr);
+    }
+  }
+  byId('results-status').textContent = error ? 'Structured results unavailable: ' + error + '. Raw output is preserved below.' : hosts.length + ' host(s) reported.';
+}
+function renderHistory(details) {
+  const list = byId('project-history'); list.replaceChildren();
+  for (const item of details.commands) {
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Reuse: ' + item.command;
+    button.addEventListener('click', () => { if (scanRunning) { reportError('Wait for the current scan to finish.'); return; } scanCommand.value = item.command; commandEdited = true; switchTool('nmap'); }); list.append(button);
+  }
+  for (const name of details.scans) {
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = 'View: ' + name;
+    button.addEventListener('click', async () => { const result = await api.readScan({ projectId: details.project.id, name }); if (!result.ok) return reportError(result.error); byId('history-output').textContent = result.content; }); list.append(button);
+  }
+}
+byId('refresh-history').addEventListener('click', () => { if (activeProjectId) selectProject(activeProjectId); });
+byId('note-search').addEventListener('input', () => loadNotesForProject());
+byId('export-note').addEventListener('click', async () => { const result = await api.exportNote({ name: byId('note-name').value, content: byId('note-content').value }); if (!result.ok) reportError(result.error); });
+byId('scan-to-note').addEventListener('click', async () => {
+  if (!scanCompleted) return reportError('Complete a successful scan first.');
+  if (!currentNote || noteProjectId !== activeProjectId) return reportError('Open a journal entry in the selected project first.');
+  byId('note-content').value += '\n\n## Nmap scan\n\n```text\n' + scanOutput.textContent + '\n```\n';
+  noteDirty = true; await saveCurrentNote(); switchTool('notes');
+});
+window.addEventListener('beforeunload', event => { if (noteDirty) { event.preventDefault(); event.returnValue = ''; } });
+api.detectNmap().then(result => { byId('dependency-status').textContent = result.ok ? result.version : result.error; }).catch(error => reportError(error.message));

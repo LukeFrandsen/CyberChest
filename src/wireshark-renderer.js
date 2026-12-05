@@ -44,20 +44,22 @@
   }
   el('refresh').addEventListener('click', detect);
   el('start').addEventListener('click', () => invoke(async () => {
+    if (hasCapture && !confirm('Replace the current capture? Save it first if needed.')) return { ok: true, cancelled: true };
     rows = []; render(); active = true; hasCapture = false;
     el('status').textContent = 'Starting capture…';
     const result = await api.startCapture({ interface: el('interface').value, filter: el('capture-filter').value });
     if (!result.ok) active = false;
-    else { hasCapture = true; if (active) el('status').textContent = 'Capturing… Stop before saving. Automatic stop at 100 MB or one hour.'; }
+    else { if (active) el('status').textContent = 'Capturing… Stop before saving. Automatic stop at 100 MB or one hour.'; }
     return result;
   }));
   el('stop').addEventListener('click', () => invoke(() => { el('status').textContent = 'Stopping capture…'; return api.stopCapture(); }));
   el('load').addEventListener('click', () => invoke(async () => {
+    if (hasCapture && !confirm('Replace the current capture? Save it first if needed.')) return { ok: true, cancelled: true };
     // Preserve the current table when the file picker is cancelled.
     const previous = rows; rows = []; active = true;
     const result = await api.loadCapture();
     if (result.cancelled || !result.ok) { rows = previous; active = false; render(); }
-    else { hasCapture = true; render(); }
+    else { render(); }
     return result;
   }));
   el('save').addEventListener('click', () => invoke(async () => { const result = await api.saveCapture(); if (result.ok && !result.cancelled) el('status').textContent = 'PCAPNG saved.'; return result; }));
@@ -67,7 +69,7 @@
     rows.push(...batch); if (rows.length > 10000) rows.splice(0, rows.length - 10000);
     if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 200);
   }), api.onCaptureComplete(result => {
-    active = false;
+    active = false; hasCapture = result.hasCapture === true;
     el('status').textContent = result.error || (result.live ? 'Capture stopped. Ready to save.' : 'Capture loaded (first 10,000 packets).');
     controls(); render();
   })];

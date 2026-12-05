@@ -18,8 +18,8 @@ contextBridge.exposeInMainWorld("cyberChest", {
   saveCapture: () => ipcRenderer.invoke('wireshark:save'),
   onPackets: (callback) => subscribe('wireshark:packets', callback),
   onCaptureComplete: (callback) => subscribe('wireshark:complete', callback),
-  startShell: () => {
-    return ipcRenderer.invoke("shell:start");
+  startShell: (restart = false) => {
+    return ipcRenderer.invoke("shell:start", restart);
   },
 
   writeShell: (data) => {
@@ -70,6 +70,9 @@ contextBridge.exposeInMainWorld("cyberChest", {
     return subscribe("nmap:complete", callback);
   },
 
+  detectNmap: () => ipcRenderer.invoke("dependencies:detect"),
+  readScan: (input) => ipcRenderer.invoke("projects:read-scan", input),
+  exportNote: (input) => ipcRenderer.invoke("notes:export", input),
   listProjects: () => ipcRenderer.invoke("projects:list"),
   createProject: (input) => ipcRenderer.invoke("projects:create", input),
   updateProject: (input) => ipcRenderer.invoke("projects:update", input),

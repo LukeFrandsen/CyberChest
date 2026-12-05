@@ -13,7 +13,8 @@ test('interface parsing preserves IDs and descriptions', () => {
   assert.deepEqual(parseInterfaces('1. en0 (Wi-Fi)\n2. lo0 (Loopback)\nnoise'), [{id:'en0',label:'en0 (Wi-Fi)'},{id:'lo0',label:'lo0 (Loopback)'}]);
   assert.ok(outputArgs().includes('_ws.col.Info'));
 });
-test('real TShark detects, reads a generated capture, and writes PCAPNG', async () => {
+test('real TShark detects, reads a generated capture, and writes PCAPNG', async t => {
+  try { await new Capture(() => {}).detect(); } catch { t.skip('TShark is not installed'); return; }
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cyberchest-test-'));
   const events = [];
   const capture = new Capture((channel, value) => events.push({channel, value}));

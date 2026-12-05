@@ -8,6 +8,9 @@ const { promisify } = require("node:util");
 const { pathToFileURL } = require("node:url");
 
 const { parseCommand } = require("./nmap-command");
+const { safeSegment, atomicWrite, serialized, saveNote } = require("./storage");
+const { parseResults } = require("./nmap-results");
+const { detectNmap } = require("./dependencies");
 const runFile = promisify(execFile);
 const page = pathToFileURL(
   path.join(__dirname, "src/index.html")
@@ -19,6 +22,7 @@ let timer;
 let polling = false;
 let currentDirectory = os.homedir();
 let nmapScan;
+let nmapStarting = false;
 const { Capture } = require('./wireshark');
 const capture = new Capture(send);
 for (const action of ['detect', 'start', 'stop', 'load', 'save']) {
@@ -43,15 +47,7 @@ for (const action of ['detect', 'start', 'stop', 'load', 'save']) {
 }
 
 function projectsRoot() {
-  return path.join(app.getPath("documents"), "CyberChest", "projects");
-}
-
-function safeSegment(value, label = "Name") {
-  if (typeof value !== "string" || !value.trim() || value.includes("\0") ||
-      value.includes("/") || value.includes("\\") || value === "." || value === "..") {
-    throw new Error(label + " is invalid.");
-  }
-  return value.trim();
+  return process.env.CYBERCHEST_PROJECTS_ROOT || path.join(app.getPath("documents"), "CyberChest", "projects");
 }
 
 function projectPath(projectId) {
@@ -73,7 +69,7 @@ async function readJson(file, fallback) {
 }
 
 async function writeJson(file, value) {
-  await fs.writeFile(file, JSON.stringify(value, null, 2) + "\n", "utf8");
+  await atomicWrite(file, JSON.stringify(value, null, 2) + "\n");
 }
 
 async function ensureProjectFolders(folder) {
@@ -86,6 +82,8 @@ async function ensureProjectFolders(folder) {
 
 async function loadProject(projectId) {
   const folder = projectPath(projectId);
+  const stat = await fs.lstat(folder);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Project must be a regular folder.");
   const metadata = await readJson(path.join(folder, "project.json"), null);
   if (!metadata) throw new Error("Project not found.");
   return { folder, metadata };
@@ -187,6 +185,8 @@ function stopNmap() {
   if (scan && !scan.child.killed) {
     scan.cancelled = true;
     scan.child.kill("SIGTERM");
+    const killer = setTimeout(() => { if (scan.child.exitCode === null) scan.child.kill("SIGKILL"); }, 2500);
+    killer.unref();
   }
 }
 
@@ -245,9 +245,10 @@ async function updateDirectory() {
 }
 
 // Start one persistent shell for the app window.
-ipcMain.handle("shell:start", async (event) => {
+ipcMain.handle("shell:start", async (event, restart = false) => {
   trusted(event);
 
+  if (restart) stopShell();
   if (session) {
     return {
       ok: true,
@@ -420,6 +421,11 @@ ipcMain.handle("files:list", async (event, directory) => {
   }
 });
 
+ipcMain.handle("dependencies:detect", async (event) => {
+  trusted(event);
+  try { return { ok: true, ...await detectNmap() }; } catch (error) { return { ok: false, error: error.message }; }
+});
+
 ipcMain.handle("nmap:preview", (event, request) => {
   trusted(event);
 
@@ -434,15 +440,20 @@ ipcMain.handle("nmap:preview", (event, request) => {
 ipcMain.handle("nmap:start", async (event, request) => {
   trusted(event);
 
-  if (nmapScan) {
+  if (nmapScan || nmapStarting) {
     return { ok: false, error: "A scan is already running." };
   }
 
+  nmapStarting = true;
   try {
     const parsed = request?.command !== undefined ? parseCommand(request.command) : { args: nmapArguments(request), sudo: false };
     if (parsed.sudo) return { ok: true, terminal: true, command: parsed.terminalCommand };
-    const args = parsed.args;
-    const child = spawn("nmap", args, {
+    if (parsed.args.some(arg => /^-o[NXSGA]/.test(arg) || arg === '--resume' || arg === '--append-output')) throw new Error('Output file options are managed by CyberChest. Remove -o options, --resume and --append-output.');
+    const { binary } = await detectNmap();
+    const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'cyberchest-nmap-'));
+    const xmlFile = path.join(temp, 'results.xml');
+    const args = [...parsed.args, '-oX', xmlFile];
+    const child = spawn(binary, args, {
       shell: false,
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"]
@@ -474,6 +485,7 @@ ipcMain.handle("nmap:start", async (event, request) => {
 
       if (!launched) {
         nmapScan = null;
+        fs.rm(temp, { recursive: true, force: true }).catch(console.error);
         resolveLaunch(error);
         return;
       }
@@ -492,11 +504,16 @@ ipcMain.handle("nmap:start", async (event, request) => {
       resolveLaunch(null);
     });
 
-    child.on("close", (code, signal) => {
+    child.on("close", async (code, signal) => {
+      clearTimeout(scan.killTimer);
+      let hosts = [], xml = '', parseError = '';
+      try { xml = await fs.readFile(xmlFile, 'utf8'); hosts = parseResults(xml); } catch (error) { parseError = error.message; }
+      finally { await fs.rm(temp, { recursive: true, force: true }); }
       if (nmapScan !== scan) return;
       nmapScan = null;
       send("nmap:complete", {
-        ok: code === 0,
+        ok: code === 0 && !scan.cancelled,
+        hosts, xml, parseError,
         code,
         signal,
         cancelled: scan.cancelled
@@ -516,11 +533,11 @@ ipcMain.handle("nmap:start", async (event, request) => {
 
     return {
       ok: true,
-      command: displayCommand(args)
+      command: displayCommand(parsed.args)
     };
   } catch (error) {
     return { ok: false, error: error.message };
-  }
+  } finally { nmapStarting = false; }
 });
 
 ipcMain.handle("nmap:cancel", (event) => {
@@ -530,6 +547,8 @@ ipcMain.handle("nmap:cancel", (event) => {
 
   nmapScan.cancelled = true;
   nmapScan.child.kill("SIGTERM");
+  const scan = nmapScan;
+  scan.killTimer = setTimeout(() => { if (scan.child.exitCode === null) scan.child.kill("SIGKILL"); }, 2500);
   return { ok: true };
 });
 
@@ -540,13 +559,14 @@ ipcMain.handle("projects:list", async (event) => {
     await fs.mkdir(root, { recursive: true });
     const entries = await fs.readdir(root, { withFileTypes: true });
     const projects = [];
+    const warnings = [];
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
-      const metadata = await readJson(path.join(root, entry.name, "project.json"), null);
-      if (metadata) projects.push(metadata);
+      try { const metadata = await readJson(path.join(root, entry.name, "project.json"), null);
+      if (metadata) projects.push({ ...metadata, id: entry.name }); } catch { warnings.push("Could not read project: " + entry.name); }
     }
     projects.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
-    return { ok: true, root, projects };
+    return { ok: true, root, projects, warnings };
   } catch (error) {
     return { ok: false, error: error.message };
   }
@@ -578,7 +598,7 @@ ipcMain.handle("projects:create", async (event, input) => {
   }
 });
 
-ipcMain.handle("projects:update", async (event, input) => {
+ipcMain.handle("projects:update", async (event, input) => serialized(async () => {
   trusted(event);
   try {
     const { folder, metadata } = await loadProject(input?.id);
@@ -595,7 +615,7 @@ ipcMain.handle("projects:update", async (event, input) => {
   } catch (error) {
     return { ok: false, error: error.message };
   }
-});
+}));
 
 ipcMain.handle("projects:details", async (event, projectId) => {
   trusted(event);
@@ -641,23 +661,20 @@ ipcMain.handle("notes:read", async (event, input) => {
   }
 });
 
-ipcMain.handle("notes:save", async (event, input) => {
+ipcMain.handle("notes:save", async (event, input) => serialized(async () => {
   trusted(event);
   try {
     const { folder, metadata } = await loadProject(input?.projectId);
-    const name = noteFilename(input?.name);
-    const content = String(input?.content || "");
-    if (content.length > 5_000_000) throw new Error("Note is too large.");
-    await fs.writeFile(path.join(folder, "notes", name), content, "utf8");
+    const name = await saveNote(folder, input);
     metadata.updatedAt = new Date().toISOString();
     await writeJson(path.join(folder, "project.json"), metadata);
     return { ok: true, name };
   } catch (error) {
     return { ok: false, error: error.message };
   }
-});
+}));
 
-ipcMain.handle("projects:save-command", async (event, input) => {
+ipcMain.handle("projects:save-command", async (event, input) => serialized(async () => {
   trusted(event);
   try {
     const { folder } = await loadProject(input?.projectId);
@@ -671,15 +688,15 @@ ipcMain.handle("projects:save-command", async (event, input) => {
   } catch (error) {
     return { ok: false, error: error.message };
   }
-});
+}));
 
-ipcMain.handle("projects:save-scan", async (event, input) => {
+ipcMain.handle("projects:save-scan", async (event, input) => serialized(async () => {
   trusted(event);
   try {
     const { folder } = await loadProject(input?.projectId);
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const target = String(input?.target || "scan").replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 50) || "scan";
-    const name = timestamp + "-" + target + ".txt";
+    const name = timestamp + "-" + target + "-" + randomUUID().slice(0, 8) + ".txt";
     const body = ["CyberChest Nmap Scan", "Saved: " + new Date().toISOString(), "Command: " + String(input?.command || ""), "", String(input?.output || "")].join("\n");
     if (body.length > 20_000_000) throw new Error("Scan output is too large.");
     await fs.writeFile(path.join(folder, "scans", name), body, "utf8");
@@ -687,6 +704,20 @@ ipcMain.handle("projects:save-scan", async (event, input) => {
   } catch (error) {
     return { ok: false, error: error.message };
   }
+}));
+
+ipcMain.handle('projects:read-scan', async (event, input) => {
+  trusted(event);
+  try { const { folder } = await loadProject(input.projectId); return { ok: true, content: await fs.readFile(path.join(folder, 'scans', safeSegment(input.name)), 'utf8') }; }
+  catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle('notes:export', async (event, input) => {
+  trusted(event);
+  try {
+    const result = await dialog.showSaveDialog(window, { defaultPath: noteFilename(input.name), filters: [{ name: 'Markdown', extensions: ['md'] }] });
+    if (result.canceled) return { ok: true, cancelled: true };
+    await atomicWrite(result.filePath, String(input.content)); return { ok: true };
+  } catch (error) { return { ok: false, error: error.message }; }
 });
 
 function createWindow() {
@@ -703,6 +734,10 @@ function createWindow() {
     }
   });
 
+  window.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(window, { type: 'warning', buttons: ['Keep editing', 'Discard changes'], defaultId: 0, cancelId: 0, message: 'Discard unsaved journal changes?' });
+    if (choice === 1) event.preventDefault();
+  });
   window.webContents.setWindowOpenHandler(() => ({
     action: "deny"
   }));
@@ -743,7 +778,7 @@ app.whenReady().then(() => {
 });
 
 let captureQuit = false;
-app.on("before-quit", (event) => {
+app.on("will-quit", (event) => {
   if (!captureQuit) {
     event.preventDefault();
     capture.cleanup().catch(console.error).finally(() => { captureQuit = true; app.quit(); });
