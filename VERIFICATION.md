@@ -1,3 +1,31 @@
+# CyberChest 1.1.2 — regression verification
+
+Verified December 7, 2026 on macOS Apple Silicon using Node and Electron.
+
+- `npm test`: 10 passed, none skipped, including real Nmap loopback scanning and
+  real TShark file import/PCAPNG export.
+- `npm run test:desktop`: isolated disposable projects; active cwd stays collapsed
+  over multiple polls, Tab completes `/bin/ech` to `/bin/echo` through xterm and PTY,
+  Restart clears old scrollback and executes commands in a fresh session, note
+  search highlights content and clears cleanly, invalid capture recovers, and live
+  lo0 packets appear before Stop and remain available afterward.
+- `npm run dist -- --mac --arm64` built the 1.1.2 DMG successfully. The same
+  desktop suite passed against `dist/mac-arm64/CyberChest.app`, including live
+  packets before Stop and retention afterward. Capture startup checks wait for
+  readiness and fail rather than silently skipping unavailable capture.
+- Existing project/note persistence, duplicate/dirty edit protection, scan errors,
+  cancellation, history reuse and full application restart continue to pass.
+- Capture uses existing line-buffered TShark fields (`-l -T fields`) and checks
+  recording readiness; the demo must select lo0 for loopback. A restricted process
+  initially received BPF permission denial; the authorized desktop suite captured
+  real loopback packets successfully.
+
+Linux, Intel macOS, Shift+Tab shell-specific bindings, and capture on physical
+interfaces are untested. The installer remains unsigned and unnotarized.
+The original 1.1.1 verification follows as historical evidence.
+
+---
+
 # CyberChest 1.1.1 — verification report
 
 Verified December 4, 2026 on an Apple Silicon Mac. This report records observed

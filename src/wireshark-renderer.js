@@ -34,9 +34,12 @@
     await invoke(async () => {
       const result = await api.detectTshark();
       available = result.ok && result.interfaces.length > 0;
+      const previousInterface = el('interface').value;
       el('interface').replaceChildren();
       if (result.ok) {
         for (const item of result.interfaces) { const option = document.createElement('option'); option.value = item.id; option.textContent = item.label; el('interface').append(option); }
+        if (result.interfaces.some(item => item.id === previousInterface)) el('interface').value = previousInterface;
+        else if (result.interfaces.some(item => item.id === 'en0')) el('interface').value = 'en0';
         el('status').textContent = result.version + (available ? ' — ready.' : ' — no capture interfaces available. Check Wireshark capture permissions.');
       }
       return result;
@@ -49,7 +52,7 @@
     el('status').textContent = 'Starting capture…';
     const result = await api.startCapture({ interface: el('interface').value, filter: el('capture-filter').value });
     if (!result.ok) active = false;
-    else { if (active) el('status').textContent = 'Capturing… Stop before saving. Automatic stop at 100 MB or one hour.'; }
+    else { if (active) el('status').textContent = 'Capturing on ' + el('interface').value + '… Generate traffic on this interface (use lo0 for 127.0.0.1). Stop before saving.'; }
     return result;
   }));
   el('stop').addEventListener('click', () => invoke(() => { el('status').textContent = 'Stopping capture…'; return api.stopCapture(); }));

@@ -44,6 +44,19 @@ class Capture {
       const args = ['-i', request.interface, '-p', '-a', 'filesize:102400', '-a', 'duration:3600', '-w', this.file, '-P', ...outputArgs()];
       if (captureFilter) args.push('-f', captureFilter);
       await this.launch(args, true);
+      // Spawn alone does not mean dumpcap has opened the device. Wait for the
+      // PCAPNG header before telling the UI it can generate test traffic.
+      const state = this.active;
+      const deadline = Date.now() + 10000;
+      while (this.active === state) {
+        try { if ((await fs.stat(this.file)).size >= 28) return; } catch {}
+        if (Date.now() >= deadline) {
+          await this.stop();
+          throw new Error('Capture did not become ready. Check interface and Wireshark capture permissions.');
+        }
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw new Error(state.error || 'TShark exited before capture became ready.');
     } finally { this.busy = false; }
   }
   async load(file) {
@@ -78,7 +91,9 @@ class Capture {
       child.once('spawn', () => resolve());
       child.once('error', error => { reject(error); state.error = error.message; });
       state.done = new Promise(done => child.once('close', async code => {
-        clearInterval(state.timer); clearTimeout(state.killTimer); flush();
+        clearInterval(state.timer); clearTimeout(state.killTimer);
+        if (state.pending) { const row = state.pending.replace(/\r$/, '').split('\t'); if (/^\d+$/.test(row[0]) && row.length >= 7) state.rows.push(row.slice(0, 7).map(v => v.slice(0, 2048))); }
+        flush();
         if (this.active === state) this.active = null;
         let hasCapture = false;
         try { hasCapture = (code === 0 || state.stopped) && (await fs.stat(this.file)).size > 0; } catch {}
@@ -92,7 +107,7 @@ class Capture {
     const state = this.active;
     if (!state) return;
     state.stopped = true;
-    state.child.kill('SIGTERM');
+    state.child.kill('SIGINT');
     state.killTimer = setTimeout(() => state.child.kill('SIGKILL'), 2500);
     await state.done;
   }

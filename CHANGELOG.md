@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.2 — 2026-12-07
+
+- Keep the active shell folder manually collapsed across unchanged directory polls.
+- Forward Tab and Shift+Tab directly to the native PTY shell completion system.
+- Reset the terminal screen and scrollback when restarting the shell.
+- Highlight every active search match in a read-only note view above the editor.
+- Wait for live capture readiness, preserve trailing output, stop TShark gracefully,
+  and identify the selected interface in capture status. Preserve interface choice
+  on refresh and default to en0 rather than the ap1 access-point interface on macOS.
+- Add desktop regressions for all five reported issues and an explicit loopback demo.
+
+
 ## 1.1.1 — 2026-12-04
 
 ### Journal and projects

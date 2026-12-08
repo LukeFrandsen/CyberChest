@@ -3,11 +3,11 @@
 A local cybersecurity workspace with a persistent terminal, read-only file browser,
 Nmap scanner, packet capture viewer, projects, and Markdown journal.
 
-## Download CyberChest 1.1.1
+## Download CyberChest 1.1.2
 
-[Download the macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.1.1/CyberChest-1.1.1-arm64.dmg)
+[Download the macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.1.2/CyberChest-1.1.2-arm64.dmg)
 
-[Release notes and checksums](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.1.1)
+[Release notes and checksums](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.1.2)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
@@ -51,7 +51,7 @@ Apple signing/notarization and independent installation testing.
 ## Use
 
 - **Terminal:** run `pwd` and `echo CYBERCHEST_TEST`; Restart shell terminates the
-  old shell. Current folder follows the shell. Select folders or files to display
+  old shell and clears the screen and scrollback. Tab uses native shell completion. Current folder follows the shell. Select folders or files to display
   their full paths; expanding folders does not execute or modify them.
 - **Projects:** create a project, edit its scope and status, open its folder, reuse
   saved Nmap commands, and view saved scan text. Refresh saved history after saves.
@@ -104,3 +104,25 @@ loopback scans/capture, checks journal workflows, and relaunches to check persis
 It needs a logged-in graphical session, Nmap, and TShark capture permissions.
 Set `CYBERCHEST_TEST_APP` to a packaged app executable to run the same checks on
 the distributable. Reports/screenshots are written to ignored `test-results/`.
+
+## Loopback capture demonstration (1.1.2)
+
+1. Open Wireshark, refresh interfaces, and explicitly select `lo0` (Loopback) on
+   macOS (`lo` on Linux). Do not use Wi-Fi for traffic addressed to 127.0.0.1.
+2. Set capture filter to `tcp port 22 or tcp port 80`, then Start. Wait for
+   **Capturing on lo0** before switching tools. Permission errors require the
+   Wireshark ChmodBPF component; starting CyberChest as root is unnecessary.
+3. In Nmap, paste this exact command from the original demonstration guide:
+
+   ```sh
+   nmap -sT -Pn -p 22,80 127.0.0.1
+   ```
+
+4. Run once. Return to Wireshark: packet rows should appear while capture runs.
+   Stop; rows remain visible and Save PCAPNG becomes available. Closed ports also
+   generate traffic, so no local server is required.
+
+While searching Notes / Journal, open a matching note to see all body matches
+highlighted above the editable Markdown. Clear the search to hide this view.
+The file tree follows actual directory changes; **Current folder** explicitly
+reveals the path after you manually collapse it.

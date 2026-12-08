@@ -199,3 +199,5 @@ input[type="checkbox"] { accent-color: var(--orange); }
 #global-status{color:#ffb28a;margin:0 20px;overflow-wrap:anywhere}#global-status:empty{display:none}#project-history{max-height:160px;overflow:auto}#project-history button{display:block;max-width:100%;overflow-wrap:anywhere;margin:6px 0}#history-output{max-height:200px;overflow:auto;white-space:pre-wrap}#note-search{width:100%;margin-bottom:8px}#selected-path{overflow-wrap:anywhere}.file-label{cursor:pointer}#results-status{padding:8px}#nmap-workspace{overflow-y:auto}.project-detail{overflow-y:auto}
 
 #nmap-workspace .output-panel{flex:none;min-height:330px}#nmap-workspace .packet-scroll{flex:none;min-height:100px;max-height:240px}#scan-output{min-height:150px;max-height:420px;overflow:auto}
+
+#note-search-matches{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:240px;padding:12px;border:1px solid var(--accent);flex-shrink:0}#note-search-matches mark{background:#ffe28a;color:#171717}

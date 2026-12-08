@@ -164,6 +164,7 @@ async function openNote(name) {
   noteDirty = false;
   byId("note-save-status").textContent = "Saved";
   await loadNotesForProject();
+  highlightNoteSearch();
 }
 
 const noteDialog = byId("note-dialog");
@@ -202,9 +203,9 @@ async function expand(node){node.children.hidden=false;node.button.textContent="
 async function revealDirectory(scroll=false){const request=++revealRequest,target=directory,version=generation;let fullPath="/",node=nodes.get("/");if(!node)return;await expand(node);for(const part of target.split("/").filter(Boolean)){if(version!==generation||request!==revealRequest)return;fullPath=fullPath==="/"?"/"+part:fullPath+"/"+part;node=nodes.get(fullPath);if(!node){fileStatus.textContent="Some of this path is hidden or inaccessible.";return;}await expand(node);}markDirectory();if(scroll)node.button.scrollIntoView({block:"nearest"});}
 async function resetTree(){generation++;nodes.clear();tree.replaceChildren();createFolder("Computer /","/",tree);await revealDirectory();}
 byId("reveal-folder").addEventListener("click",()=>revealDirectory(true));byId("refresh-tree").addEventListener("click",resetTree);showHidden.addEventListener("change",resetTree);
-async function startTerminal(restart=false){if(!api||!term||(!restart&&running)||starting)return;starting=true;terminalStatus.textContent="Starting shell…";try{const response=await api.startShell(restart);if(!response.ok)throw new Error(response.error);running=true;directory=response.directory;terminalStatus.textContent="Shell running";resizeTerminal();await resetTree();term.focus();}catch(error){terminalStatus.textContent="Shell could not start";term.writeln("\r\n"+error.message.replace(/\n/g,"\r\n"));}finally{starting=false;}}
+async function startTerminal(restart=false){if(!api||!term||(!restart&&running)||starting)return;starting=true;terminalStatus.textContent="Starting shell…";try{if(restart){running=false;term.reset();}const response=await api.startShell(restart);if(!response.ok)throw new Error(response.error);running=true;directory=response.directory;terminalStatus.textContent="Shell running";resizeTerminal();await resetTree();term.focus();}catch(error){terminalStatus.textContent="Shell could not start";term.writeln("\r\n"+error.message.replace(/\n/g,"\r\n"));}finally{starting=false;}}
 byId("restart-terminal").addEventListener("click",()=>{if(!starting&&(!running||confirm("Restart the shell and stop its current command?")))startTerminal(true);});
-if(!api||!window.Terminal||!window.FitAddon){terminalStatus.textContent="Open with npm start after running npm install.";}else{term=new Terminal({cursorBlink:true,fontSize:14,fontFamily:"Menlo, Monaco, Consolas, monospace",scrollback:5000,theme:{background:"#050505",foreground:"#ead5c6",cursor:"#ff8a3d",selectionBackground:"#7a351580"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(byId("terminal-screen"));const unsub=[api.onData((data)=>term.write(data)),api.onExit((code)=>{running=false;terminalStatus.textContent="Shell exited ("+code+")";}),api.onDirectory(({directory:next})=>{directory=next;markDirectory();revealDirectory();}),api.onDirectoryError((message)=>fileStatus.textContent=message)];term.onData((data)=>{if(running)for(let i=0;i<data.length;i+=16384)api.writeShell(data.slice(i,i+16384));});const observer=new ResizeObserver(resizeTerminal);observer.observe(byId("terminal-screen"));startTerminal();}
+if(!api||!window.Terminal||!window.FitAddon){terminalStatus.textContent="Open with npm start after running npm install.";}else{term=new Terminal({cursorBlink:true,fontSize:14,fontFamily:"Menlo, Monaco, Consolas, monospace",scrollback:5000,theme:{background:"#050505",foreground:"#ead5c6",cursor:"#ff8a3d",selectionBackground:"#7a351580"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(byId("terminal-screen"));term.attachCustomKeyEventHandler(event=>{if(event.key==="Tab"&&!event.ctrlKey&&!event.altKey&&!event.metaKey){if(event.type==="keydown"){event.preventDefault();if(running)api.writeShell(event.shiftKey?"\x1b[Z":"\t");}return false;}return true;});const unsub=[api.onData((data)=>term.write(data)),api.onExit((code)=>{running=false;terminalStatus.textContent="Shell exited ("+code+")";}),api.onDirectory(({directory:next})=>{const changed=directory!==next;directory=next;markDirectory();if(changed)revealDirectory();}),api.onDirectoryError((message)=>fileStatus.textContent=message)];term.onData((data)=>{if(running)for(let i=0;i<data.length;i+=16384)api.writeShell(data.slice(i,i+16384));});const observer=new ResizeObserver(resizeTerminal);observer.observe(byId("terminal-screen"));startTerminal();}
 
 const scanTarget=byId("scan-target"),scanType=byId("scan-type"),scanButton=byId("scan-button"),cancelScan=byId("cancel-scan"),scanCommand=byId("scan-command"),scanStatus=byId("scan-status"),scanOutput=byId("scan-output");let scanRunning=false,previewVersion=0,scanCompleted=false,commandEdited=false,lastScanCommand="",lastScanTarget="";
 const explanations={basic:"A balanced first look using Nmap's default selection of common ports.",quick:"A faster scan of fewer common ports using -T4 and -F.",service:"Adds -sV to identify services and version information on open ports.",ports:"Adds -p- to test every TCP port; this can take considerably longer.","operating-system":"Adds -O to estimate the operating system; elevated privileges may be required."};
@@ -252,7 +253,7 @@ function renderHistory(details) {
   }
 }
 byId('refresh-history').addEventListener('click', () => { if (activeProjectId) selectProject(activeProjectId); });
-byId('note-search').addEventListener('input', () => loadNotesForProject());
+byId('note-search').addEventListener('input', () => { loadNotesForProject(); highlightNoteSearch(); });
 byId('export-note').addEventListener('click', async () => { const result = await api.exportNote({ name: byId('note-name').value, content: byId('note-content').value }); if (!result.ok) reportError(result.error); });
 byId('scan-to-note').addEventListener('click', async () => {
   if (!scanCompleted) return reportError('Complete a successful scan first.');
@@ -262,3 +263,21 @@ byId('scan-to-note').addEventListener('click', async () => {
 });
 window.addEventListener('beforeunload', event => { if (noteDirty) { event.preventDefault(); event.returnValue = ''; } });
 api.detectNmap().then(result => { byId('dependency-status').textContent = result.ok ? result.version : result.error; }).catch(error => reportError(error.message));
+
+function highlightNoteSearch() {
+  const preview = byId('note-search-matches'), query = byId('note-search').value;
+  preview.replaceChildren(); preview.hidden = !query || !currentNote;
+  if (preview.hidden) return;
+  const content = byId('note-content').value, lower = content.toLowerCase(), needle = query.toLowerCase();
+  let cursor = 0, index, count = 0;
+  while ((index = lower.indexOf(needle, cursor)) !== -1) {
+    preview.append(document.createTextNode(content.slice(cursor, index)));
+    const mark = document.createElement('mark'); mark.textContent = content.slice(index, index + query.length);
+    preview.append(mark); cursor = index + query.length; count++;
+  }
+  preview.append(document.createTextNode(content.slice(cursor)));
+  preview.setAttribute('aria-label', count + ' search matches in note');
+  if (!count) preview.prepend(document.createTextNode('No matches in note body (the filename may match).\n\n'));
+  requestAnimationFrame(() => { const first = preview.querySelector('mark'); if(first) preview.scrollTop = first.offsetTop - preview.offsetTop; });
+}
+byId('note-content').addEventListener('input', highlightNoteSearch);
