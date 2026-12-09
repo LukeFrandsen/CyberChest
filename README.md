@@ -3,11 +3,11 @@
 A local cybersecurity workspace with a persistent terminal, read-only file browser,
 Nmap scanner, packet capture viewer, projects, and Markdown journal.
 
-## Download CyberChest 1.1.2
+## Download CyberChest 1.2.0
 
-[Download the macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.1.2/CyberChest-1.1.2-arm64.dmg)
+[Download the macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.2.0/CyberChest-1.2.0-arm64.dmg)
 
-[Release notes and checksums](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.1.2)
+[Release notes and checksums](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.2.0)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
@@ -105,7 +105,7 @@ It needs a logged-in graphical session, Nmap, and TShark capture permissions.
 Set `CYBERCHEST_TEST_APP` to a packaged app executable to run the same checks on
 the distributable. Reports/screenshots are written to ignored `test-results/`.
 
-## Loopback capture demonstration (1.1.2)
+## Loopback capture demonstration (1.2.0)
 
 1. Open Wireshark, refresh interfaces, and explicitly select `lo0` (Loopback) on
    macOS (`lo` on Linux). Do not use Wi-Fi for traffic addressed to 127.0.0.1.
@@ -126,3 +126,31 @@ While searching Notes / Journal, open a matching note to see all body matches
 highlighted above the editable Markdown. Clear the search to hide this view.
 The file tree follows actual directory changes; **Current folder** explicitly
 reveals the path after you manually collapse it.
+
+## Final demonstration: report export and project cleanup
+
+1. Select your demonstration project in **Projects**. Save its name, target,
+   description, and status (use **Complete** when finished).
+2. Add and save at least two notes in **Notes / Journal**.
+3. Return to **Projects** and choose **Export project report**. Save the Markdown
+   file to Desktop or Documents, outside CyberChest's projects folder. Open it in
+   a Markdown viewer or text editor to show the details, table of contents, and
+   complete note sections in alphabetical filename order. Export works for any
+   project status, including projects with no notes.
+4. Demonstrate deletion with a separate disposable project. Choose **Delete
+   project**, show the folder path, and type the saved project name exactly.
+   **Cancel** or Escape leaves the project and unsaved edits alone.
+5. Choose **Export, then delete** to save the report first. Cancelling the save
+   dialog or failing to write the report keeps the project. **Delete project**
+   skips export and moves the whole project folder to the system Trash.
+
+Reports contain saved project details and all saved Markdown notes. They preserve
+note text but do not bundle linked images, attachments, scan files, commands.json,
+or packet captures. Keep the project folder separately if you need those files.
+Save draft notes and project details before exporting; the app asks you to save
+rather than silently leaving out your latest edits.
+
+Deletion moves notes, scans, commands, and files together to Trash. It does not
+permanently erase them or free their disk space until you empty Trash. To recover,
+move the project folder from Trash back to the projects location shown in the
+app, then restart CyberChest.

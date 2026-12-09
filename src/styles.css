@@ -201,3 +201,7 @@ input[type="checkbox"] { accent-color: var(--orange); }
 #nmap-workspace .output-panel{flex:none;min-height:330px}#nmap-workspace .packet-scroll{flex:none;min-height:100px;max-height:240px}#scan-output{min-height:150px;max-height:420px;overflow:auto}
 
 #note-search-matches{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:240px;padding:12px;border:1px solid var(--accent);flex-shrink:0}#note-search-matches mark{background:#ffe28a;color:#171717}
+
+.project-report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:18px;border-top:1px solid var(--border)}
+button.danger{background:#702d2b;color:#ffe4df;border:1px solid #b05a51}button.danger:hover{background:#873b36}
+#delete-project-dialog{width:min(570px,calc(100vw - 40px))}#delete-project-dialog p{line-height:1.5;overflow-wrap:anywhere}#delete-project-dialog .form-actions{display:flex;gap:8px;flex-wrap:wrap}

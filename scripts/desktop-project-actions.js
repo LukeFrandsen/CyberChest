@@ -1,0 +1,31 @@
+(async () => {
+  const evidence = [], check = (value, label) => { if (!value) throw Error(label); evidence.push(label); };
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const settled = async () => { for (let i = 0; i < 200 && projectActionBusy; i++) await wait(25); };
+  const p = await api.createProject({ name: 'Final Export Demo', target: '127.0.0.1', status: 'Complete', description: 'Final demonstration documentation.' });
+  check(p.ok, 'create disposable final-report project');
+  await api.saveNote({ projectId: p.project.id, name: '01 Overview', content: '# Overview\nPurpose: final demonstration.' });
+  await api.saveNote({ projectId: p.project.id, name: '02 Results', content: '# Results\nUnicode café; all notes included.' });
+  await loadProjects(); await selectProject(p.project.id); await openNote('01 Overview.md'); switchTool('projects');
+  byId('note-content').value += '\nSaved final edit.'; byId('note-content').dispatchEvent(new Event('input'));
+  byId('export-project').click(); check(byId('global-status').textContent.includes('Save your open note'), 'report export protects unsaved note edits');
+  byId('delete-project').click(); for (let i = 0; i < 100 && !deleteProjectDialog.open; i++) await wait(25);
+  check(deleteProjectDialog.open && byId('confirm-delete-project').disabled && byId('export-delete-project').disabled, 'delete opens with typed-name confirmation required');
+  check(!byId('delete-project-unsaved').hidden, 'delete dialog warns about unsaved edits');
+  byId('delete-project-confirmation').value = 'wrong name'; byId('delete-project-confirmation').dispatchEvent(new Event('input'));
+  check(byId('confirm-delete-project').disabled, 'wrong project name cannot enable deletion');
+  deleteProjectDialog.querySelector('button[value="cancel"]').click();
+  check(!deleteProjectDialog.open && noteDirty && byId('note-content').value.includes('Saved final edit.'), 'cancel deletion preserves draft and project');
+  await saveCurrentNote();
+  byId('project-description').value = 'Unsaved project details'; byId('export-project').click();
+  check(byId('global-status').textContent.includes('Save your project details'), 'report export protects unsaved project details');
+  await selectProject(p.project.id);
+  byId('export-project').click(); await settled();
+  check(byId('global-status').textContent.includes('cancelled'), 'native export cancellation leaves project intact');
+  byId('delete-project').click(); for (let i = 0; i < 100 && !deleteProjectDialog.open; i++) await wait(25);
+  byId('delete-project-confirmation').value = p.project.name; byId('delete-project-confirmation').dispatchEvent(new Event('input'));
+  check(!byId('confirm-delete-project').disabled && !byId('export-delete-project').disabled, 'exact project name enables delete choices');
+  byId('export-delete-project').click(); await settled();
+  check(deleteProjectDialog.open && byId('delete-project-error').textContent.includes('not been deleted') && (await api.projectDetails(p.project.id)).ok, 'cancelling export-before-delete never deletes project');
+  return { evidence, projectId: p.project.id };
+})()

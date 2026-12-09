@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 2026-12-09
+
+- Export saved project details and every Markdown note as one report with a table of contents.
+- Delete projects with exact-name confirmation and recoverable system Trash handling.
+- Offer Export, then delete; cancelled/failed exports never delete the project.
+- Protect unsaved edits, keep reports outside managed project storage, and clear deleted project state.
+- Serialize deletion, saves, report snapshots, and project detail loads to prevent deleted folders reappearing.
+- Add report/storage and full desktop regressions, plus final demonstration steps.
+
 ## 1.1.2 — 2026-12-07
 
 - Keep the active shell folder manually collapsed across unchanged directory polls.

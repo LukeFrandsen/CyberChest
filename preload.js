@@ -75,6 +75,8 @@ contextBridge.exposeInMainWorld("cyberChest", {
   exportNote: (input) => ipcRenderer.invoke("notes:export", input),
   listProjects: () => ipcRenderer.invoke("projects:list"),
   createProject: (input) => ipcRenderer.invoke("projects:create", input),
+  exportProject: (projectId) => ipcRenderer.invoke("projects:export", projectId),
+  deleteProject: (input) => ipcRenderer.invoke("projects:delete", input),
   updateProject: (input) => ipcRenderer.invoke("projects:update", input),
   projectDetails: (projectId) => ipcRenderer.invoke("projects:details", projectId),
   openProjectFolder: (projectId) => ipcRenderer.invoke("projects:open-folder", projectId),

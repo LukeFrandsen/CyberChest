@@ -9,6 +9,7 @@ const { pathToFileURL } = require("node:url");
 
 const { parseCommand } = require("./nmap-command");
 const { safeSegment, atomicWrite, serialized, saveNote } = require("./storage");
+const { buildProjectReport } = require("./project-report");
 const { parseResults } = require("./nmap-results");
 const { detectNmap } = require("./dependencies");
 const runFile = promisify(execFile);
@@ -617,7 +618,63 @@ ipcMain.handle("projects:update", async (event, input) => serialized(async () =>
   }
 }));
 
-ipcMain.handle("projects:details", async (event, projectId) => {
+// Native save dialogs remain outside the mutation queue; snapshot/export/delete
+// run together afterward so a save cannot race removal or produce a partial report.
+async function chooseProjectReport(projectId) {
+  const { metadata } = await loadProject(projectId);
+  return dialog.showSaveDialog(window, {
+    title: "Export project report",
+    defaultPath: safeSegment(metadata.name, "Project name") + " - Project Report.md",
+    filters: [{ name: "Markdown report", extensions: ["md"] }]
+  });
+}
+
+async function writeProjectReport(folder, metadata, destination) {
+  const root = await fs.realpath(projectsRoot());
+  const parent = await fs.realpath(path.dirname(destination));
+  const relative = path.relative(root, parent);
+  if (relative === "" || (relative !== ".." && !relative.startsWith(".." + path.sep) && !path.isAbsolute(relative))) {
+    throw new Error("Save the report outside CyberChest's projects folder so it is kept when a project is deleted.");
+  }
+  const report = await buildProjectReport(folder, metadata);
+  await atomicWrite(destination, report);
+}
+
+ipcMain.handle("projects:export", async (event, projectId) => {
+  trusted(event);
+  try {
+    const result = await chooseProjectReport(projectId);
+    if (result.canceled) return { ok: true, cancelled: true };
+    return await serialized(async () => {
+      const { folder, metadata } = await loadProject(projectId);
+      await writeProjectReport(folder, metadata, result.filePath);
+      return { ok: true };
+    });
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+
+ipcMain.handle("projects:delete", async (event, input) => {
+  trusted(event);
+  let exported = false;
+  try {
+    const initial = await loadProject(input?.id);
+    if (input?.confirmationName !== initial.metadata.name) throw new Error("Type the project name exactly to confirm deletion.");
+    const result = input.exportFirst === true ? await chooseProjectReport(input.id) : null;
+    if (result?.canceled) return { ok: true, cancelled: true };
+    return await serialized(async () => {
+      const { folder, metadata } = await loadProject(input.id);
+      if (input.confirmationName !== metadata.name) throw new Error("The project name changed. Reopen the delete dialog to confirm it.");
+      if (result) { await writeProjectReport(folder, metadata, result.filePath); exported = true; }
+      // No permanent-delete fallback: failed trash operations leave the project intact.
+      await shell.trashItem(folder);
+      return { ok: true, exported };
+    });
+  } catch (error) {
+    return { ok: false, error: (exported ? "Report saved, but the project could not be moved to Trash: " : "") + error.message };
+  }
+});
+
+ipcMain.handle("projects:details", async (event, projectId) => serialized(async () => {
   trusted(event);
   try {
     const { folder, metadata } = await loadProject(projectId);
@@ -636,7 +693,7 @@ ipcMain.handle("projects:details", async (event, projectId) => {
   } catch (error) {
     return { ok: false, error: error.message };
   }
-});
+}));
 
 ipcMain.handle("projects:open-folder", async (event, projectId) => {
   trusted(event);

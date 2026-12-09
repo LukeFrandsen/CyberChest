@@ -1,3 +1,30 @@
+# CyberChest 1.2.0 — project report and deletion verification
+
+Verified December 9, 2026 on macOS Apple Silicon.
+
+- `npm test`: 23 tests passed, none skipped (includes 7 project IPC subtests).
+  Covers complete/empty report generation, Markdown/Unicode preservation, stable
+  ordering and TOC, unreadable/symlink note rejection, typed-name checks,
+  destination safety, cancellation/errors, rename races, failed Trash operations,
+  unrelated-project preservation, and stale reads/saves after deletion.
+- Desktop workflows cover dirty-note/details protection, modal confirmation and
+  Cancel/Escape, cancelled export-before-delete, standalone export, combined
+  export/delete, cleared UI, and absence after restart. Existing terminal, note
+  persistence, Nmap and live loopback capture regressions remain covered.
+- The report picker is adapted to deterministic paths/cancellation through the
+  test process inspector; export writes real Markdown files. Combined export/delete
+  uses a disposable trash directory in tests. A separate disposable project tests
+  the real Electron `shell.trashItem` integration. No real user project is deleted.
+- `npm run dist -- --mac --arm64` built the 1.2.0 DMG. The full desktop suite
+  also passed against the packaged CyberChest.app. The installer remains unsigned
+  and unnotarized.
+- Native save-picker interaction and manual recovery from Trash are not automated.
+  Linux, Intel macOS, and Windows are untested; Windows remains unsupported.
+
+The 1.1.2 and 1.1.1 reports below are historical evidence.
+
+---
+
 # CyberChest 1.1.2 — regression verification
 
 Verified December 7, 2026 on macOS Apple Silicon using Node and Electron.

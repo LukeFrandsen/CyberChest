@@ -123,6 +123,92 @@ byId("project-form").addEventListener("submit", async (event) => {
 });
 byId("open-project-folder").addEventListener("click", async () => { if (activeProjectId) { const result = await api.openProjectFolder(activeProjectId); if (!result.ok) reportError(result.error); } });
 
+const deleteProjectDialog = byId("delete-project-dialog");
+let deletingProject = null, projectActionBusy = false;
+
+function projectDetailsDirty(id) {
+  const project = projects.find(item => item.id === id);
+  return project && byId("project-id").value === id &&
+    (byId("project-name").value !== project.name || byId("project-target").value !== (project.target || "") ||
+     byId("project-status").value !== (project.status || "Active") || byId("project-description").value !== (project.description || ""));
+}
+function reportDraftError(id) {
+  if (noteDirty && noteProjectId === id) return "Save your open note before exporting so your latest edits are included.";
+  if (projectDetailsDirty(id)) return "Save your project details before exporting so your latest edits are included.";
+  return "";
+}
+
+byId("export-project").addEventListener("click", async () => {
+  const id = byId("project-id").value;
+  if (!id || projectActionBusy) return;
+  const draftError = reportDraftError(id);
+  if (draftError) { reportError(draftError); return; }
+  projectActionBusy = true; byId("export-project").disabled = true; byId("delete-project").disabled = true;
+  try {
+    const result = await api.exportProject(id);
+    reportError(result.ok ? (result.cancelled ? "Report export cancelled. Your project is unchanged." : "Project report exported.") : result.error);
+  } catch (error) { reportError(error.message); }
+  finally { projectActionBusy = false; byId("export-project").disabled = false; byId("delete-project").disabled = false; }
+});
+
+function updateDeleteControls() {
+  const confirmed = deletingProject && byId("delete-project-confirmation").value === deletingProject.name;
+  byId("confirm-delete-project").disabled = projectActionBusy || !confirmed;
+  byId("export-delete-project").disabled = projectActionBusy || !confirmed;
+  deleteProjectDialog.querySelectorAll('button[value="cancel"]').forEach(button => button.disabled = projectActionBusy);
+}
+byId("delete-project-confirmation").addEventListener("input", updateDeleteControls);
+byId("delete-project").addEventListener("click", async () => {
+  if (projectActionBusy) return;
+  const id = byId("project-id").value;
+  if (!id) return;
+  const details = await api.projectDetails(id);
+  if (!details.ok) { reportError(details.error); return; }
+  if (byId("project-id").value !== id) return;
+  deletingProject = { id, name: details.project.name };
+  byId("delete-project-name").textContent = details.project.name;
+  byId("delete-project-path").textContent = details.folder;
+  byId("delete-project-confirmation").value = "";
+  byId("delete-project-error").textContent = "";
+  byId("delete-project-unsaved").hidden = !((noteDirty && noteProjectId === id) || projectDetailsDirty(id));
+  updateDeleteControls(); deleteProjectDialog.showModal(); byId("delete-project-confirmation").focus();
+});
+deleteProjectDialog.addEventListener("cancel", event => { if (projectActionBusy) event.preventDefault(); });
+byId("delete-project-form").addEventListener("submit", async event => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  if (!deletingProject || projectActionBusy || byId("delete-project-confirmation").value !== deletingProject.name) return;
+  const project = deletingProject, exportFirst = event.submitter?.value === "export";
+  const draftError = exportFirst ? reportDraftError(project.id) : "";
+  if (draftError) { byId("delete-project-error").textContent = draftError + " Cancel deletion to return to editing."; return; }
+  projectActionBusy = true; updateDeleteControls();
+  byId("delete-project-error").textContent = exportFirst ? "Exporting report before deletion…" : "Moving project to Trash…";
+  try {
+    const result = await api.deleteProject({ id: project.id, confirmationName: byId("delete-project-confirmation").value, exportFirst });
+    if (!result.ok) { byId("delete-project-error").textContent = result.error; return; }
+    if (result.cancelled) { byId("delete-project-error").textContent = "Export cancelled. Your project has not been deleted."; return; }
+    projectRequest++;
+    if (noteProjectId === project.id) {
+      noteRequest++; noteDirty = false; currentNote = ""; noteProjectId = ""; savedNoteContent = "";
+      byId("note-content").value = ""; byId("note-name").value = "";
+      byId("note-editor").hidden = true; byId("note-search-matches").hidden = true;
+    }
+    if (activeProjectId === project.id) {
+      noteDirty = false; setActiveProject(""); activeDetails = null;
+    }
+    if (byId("project-id").value === project.id) {
+      byId("project-form").reset(); byId("project-form").hidden = true; byId("project-id").value = "";
+      byId("project-empty").hidden = false; byId("project-form-status").textContent = "";
+      byId("project-history").replaceChildren(); byId("history-output").textContent = ""; byId("project-stats").replaceChildren();
+    }
+    byId("new-note").disabled = !activeProjectId;
+    deletingProject = null; deleteProjectDialog.close();
+    await loadProjects();
+    reportError(result.exported ? "Report exported. Project moved to Trash." : "Project moved to Trash.");
+  } catch (error) { byId("delete-project-error").textContent = error.message; }
+  finally { projectActionBusy = false; updateDeleteControls(); }
+});
+
 byId("nmap-project").addEventListener("change", (event) => setActiveProject(event.target.value));
 byId("notes-project").addEventListener("change", async (event) => { if (setActiveProject(event.target.value)) await loadNotesForProject(); });
 
