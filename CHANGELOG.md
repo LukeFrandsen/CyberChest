@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 — Graphite Workbench
+
+- Introduce graphite surfaces, amber accents, unified project selection, open tool tabs and keyboard search.
+- Keep the live whole-system tree and add a project evidence browser for journal entries and saved scans.
+- Dock the current terminal or open a resizable AI inspector beside the active tool. Keep existing shell, capture, journal and AI state across view changes.
+- Centralize trusted tools in a shared catalog and add a generator, lifecycle hooks, developer documentation and workbench regressions.
+- Preserve existing project storage, model settings and agent approval boundaries.
+
 ## 1.4.0 — 2026-12-30
 
 - Add Assistant, Read-only agent, and Interactive agent permission modes with per-action native approval, expiring one-use proposals, cancellation, scope resets, and project-filtered activity history.

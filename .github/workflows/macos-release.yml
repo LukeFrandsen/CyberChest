@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing version tag to build (for example v1.3.0)'
+        description: 'Existing version tag to build (for example v1.5.0)'
         required: true
         type: string
       runner:
         description: 'Apple Silicon hosted runner for a manual rebuild'
-        default: 'macos-15'
+        default: 'macos-26'
         required: true
         type: choice
         options:
@@ -21,7 +21,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 30
     permissions:
       contents: write
@@ -84,7 +84,7 @@ jobs:
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
           Apple Silicon macOS preview build. The application is ad-hoc signed for integrity, not signed with an Apple Developer ID certificate and not notarized. The build checks nested signatures on the packaged application and inside the mounted DMG before publishing. macOS may still require an explicit Privacy & Security approval from users who trust and verify this preview. Do not disable Gatekeeper. The workflow also tests a disposable packaged desktop session with mocked Ollama and an approved macOS diagnostic. End-user installation on a separate Mac remains unverified.
 
-          **1.4.0:** Optional read-only and interactive agent modes, approved fixed diagnostics, scoped text-file and project evidence access, public NVD research, official documentation links, Nmap preparation, visible packet/scan review, tool shortcuts and local activity logging. The assistant does not run arbitrary shell commands or active scans automatically. Existing model weights, chats and journal files remain separate from the app.
+          **1.5.0 Graphite Workbench** adds project and system file browsing, a command palette, open tabs, a resizable terminal dock and a side-by-side AI inspector. Developers can scaffold new bundled tools from the shared registry. Saved data, approval controls and existing models remain separate from the app. Save your work and quit CyberChest before replacing the app in Applications. Existing users with all dependencies installed may skip setup.
 
           Install the DMG, then run the following in Terminal to configure Nmap, TShark, capture permissions, Ollama, and the local Qwen 4B model:
 

@@ -3,18 +3,18 @@
 A local cybersecurity workspace with a persistent terminal, read-only file browser,
 Nmap scanner, packet capture viewer, projects, Markdown journal and a local AI assistant with approved agent tools.
 
-## Download CyberChest 1.4.0 (Apple Silicon preview)
+## Download CyberChest 1.5.0 (Apple Silicon preview)
 
-[Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.4.0/CyberChest-1.4.0-arm64.dmg)
+[Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.5.0/CyberChest-1.5.0-arm64.dmg)
 
-[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.4.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/runs/52804965752)
+[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.5.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/workflows/macos-release.yml)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
 from Applications. Projects, notes, chats and separately downloaded Ollama model
 weights are retained. New users can run the bundled one-command setup below.
 
-The 1.4.0 preview has a verified ad-hoc code signature and passed a packaged AI
+The 1.5.0 preview has a verified ad-hoc code signature and passed a packaged AI
 desktop smoke test, but is not Developer ID signed or Apple-notarized. Gatekeeper
 may ask you to approve this specific trusted, verified application in Privacy &
 Security. Do not disable Gatekeeper or override a damaged-app warning.
@@ -22,6 +22,15 @@ Security. Do not disable Gatekeeper or override a damaged-app warning.
 Previous stable release: [1.2.0](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.2.0).
 Do not use the superseded 1.3.0 preview, which had an invalid app signature.
 See [changes](CHANGELOG.md) and the [verification report](VERIFICATION.md).
+
+## Graphite Workbench
+
+- Select a project in the top bar. In the sidebar, **Files** browses the computer and tracks the live shell. **Project** opens saved notes, scan previews and the project folder. Browsing the tree does not grant the AI access to anything.
+- Use **Cmd+K** to find tools and actions or **Cmd+B** to hide the sidebar. Click the plus button in the tab strip for the same launcher. Closing a tab hides the view and preserves its state. Use each tool's stop control to end an active task.
+- Use **Control + backtick** or the top terminal icon to dock the same persistent shell below another tool. Open Terminal in the sidebar to restore it to full size.
+- Open **AI** in the top bar for a side inspector, or **AI Assistant** in the sidebar for a full tab. Use **Tools & setup** inside AI for diagnostics, permissions guidance, tool shortcuts, the activity log and setup. The question mark opens the current tool guide.
+- Drag the divider between panes, focus it and use the arrow keys, or double-click to reset its size. Widths, dock height and explorer preferences stay local. Narrow windows temporarily collapse the sidebar while the AI inspector is open.
+- To build a new tool from source, run `npm run add-tool -- log-viewer "Log viewer"`. See [Adding tools](ADDING-TOOLS.md) for module hooks, UI guidance, and native integration boundaries.
 
 ## Supported release
 
@@ -161,7 +170,7 @@ permanently erase them or free their disk space until you empty Trash. To recove
 move the project folder from Trash back to the projects location shown in the
 app, then restart CyberChest.
 
-## CyberChest 1.4.0 preview
+## CyberChest 1.5.0 preview
 
 ### One-command macOS setup
 
@@ -202,7 +211,7 @@ wrong. Only test authorized targets.
 - The first run may be slow on 8 GB Macs; the assistant limits context to 4096
   tokens and uses only recent conversation text and the most recent attached image.
 
-### Optional AI agent (1.4.0)
+### Optional AI agent (introduced in 1.4.0)
 
 The AI tab defaults to **Assistant** (chat and screenshots only). Switch to
 **Read-only agent** to request a limited filename search, read a text preview
@@ -220,8 +229,8 @@ or operate the terminal manually.
    directory, not a system directory, home or broad Documents directory.
 3. Ask the model, e.g. "Use a diagnostic to report my macOS version", "List
    project notes", "Research CVE-2024-3094", or "Prepare a quick scan of
-   the exact project target." Alternatively open **Tool shortcuts** in the AI
-   sidebar and prepare the action directly, even if Ollama is offline or the
+   the exact project target." Alternatively open **Tool shortcuts** under
+   **Tools & setup** and prepare the action directly, even if Ollama is offline or the
    small model cannot emit a valid proposal.
 4. Inspect the action card, click **Review & approve**, then approve the exact
    action in the native dialog. No action runs from model text alone. A proposal
@@ -266,10 +275,10 @@ text-only aggregate, not a bundled evidence archive; retain the project folder.
 
 ### Release status
 
-The Apple Silicon 1.4.0 preview DMG is built by GitHub Actions when the version
+The Apple Silicon 1.5.0 preview DMG is built by GitHub Actions when the version
 tag is pushed. When that build passes, the DMG and SHA-256 checksum are attached
-to the [1.4.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.4.0).
-The 1.4.0 release passed packaged desktop testing on the hosted runner and installer signature checks; installation on a separate end-user Mac remains to be verified. This update does not embed
+to the [1.5.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.5.0).
+The 1.5.0 release passed packaged desktop testing on the hosted runner and installer signature checks; installation on a separate end-user Mac remains to be verified. This update does not embed
 the AI weights in the DMG; Ollama is the local runtime and the setup script
 downloads weights on the user's machine.
 
