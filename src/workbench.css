@@ -38,7 +38,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 #resize-dock{cursor:row-resize;width:100%;height:6px;position:absolute;bottom:calc(var(--bottom) - 3px);left:0}
 .sidebar{grid-area:2/1;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--sidebar);padding:0;border-right:1px solid var(--border)}
 #tools-list{padding:5px 10px 12px;overflow:auto;max-height:54%;flex:none}
-.nav-label{margin:12px 10px 5px;color:#94a6ba;font-size:10px;letter-spacing:1.1px;text-transform:uppercase}
+.nav-label{margin:12px 10px 5px;color:#94a6ba;font-size:10px;letter-spacing:1.1px;font-weight:650;text-transform:uppercase}
 .tool-tab{min-height:32px;gap:10px;margin:1px 0;padding:7px 10px;border:0;border-radius:6px;color:#bcc8d7;font-size:13px}
 .tool-tab:hover{background:var(--panel)}
 .tool-tab.active{color:var(--accent);background:var(--accent2);box-shadow:inset 2px 0 var(--accent);font-weight:600}
@@ -174,3 +174,13 @@ summary:hover{color:var(--text)}
   #inspector .ai-composer textarea{min-height:46px;height:46px}
   #inspector .ai-composer{padding:7px}
 }
+
+#dependency-status{font-size:11px;color:var(--muted);margin:8px 0 0;overflow-wrap:anywhere}
+#dependency-status:empty{display:none}
+#tools-list{scrollbar-width:thin}
+#project-evidence,#explorer,.ai-messages,.tool-workspace{scrollbar-width:thin;scrollbar-color:#49596a transparent}
+#ws-status,#scan-status,#ai-status,#agent-scope{overflow-wrap:anywhere}
+#terminal-dock .terminal-toolbar{flex-wrap:nowrap}
+#terminal-dock #terminal-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#terminal-dock button{flex:none}
+#saved-title{min-width:0}

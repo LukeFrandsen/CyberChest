@@ -71,6 +71,7 @@ function renderProjectList() {
 }
 
 async function selectProject(id) {
+  if (projectDetailsDirty(activeProjectId) && !confirm("Discard unsaved project details?")) return;
   const version = ++projectRequest;
   const response = await api.projectDetails(id);
   if (version !== projectRequest) return;
@@ -103,6 +104,7 @@ byId("create-project-form").addEventListener("submit", async (event) => {
   projectDialog.close();
   await loadProjects();
   await selectProject(response.project.id);
+  if (byId("notes-workspace").classList.contains("active")) await loadNotesForProject();
 });
 
 byId("project-form").addEventListener("submit", async (event) => {

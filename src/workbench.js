@@ -98,19 +98,23 @@
     if(id!==activeProjectId) return;
     if(response.ok)evidence(response);else $('evidence-list').textContent=response.error;
   }
+  let projectKey;
   function projectChanged() {
     const select=$('workspace-project');
     select.replaceChildren(new Option('No project selected',''),...projects.map(p=>new Option(p.name,p.id)));
     select.value=activeProjectId; select.title=project()?.name||'Select a project';
     $('work-scope').textContent=project()?.target||'';
     $('work-scope').title=$('work-scope').textContent;
+    const key=JSON.stringify(project()||null);
+    if(key===projectKey)return;
+    projectKey=key;
     $('evidence-list').replaceChildren();
     if(prefs.projectView)refreshEvidence();
     for(const hooks of modules.values()) hooks.projectChanged?.(project() && {...project()});
   }
   $('workspace-project').onchange=async event=>{
     const select=event.target,id=select.value;
-    if (projectDetailsDirty(activeProjectId) && !confirm('Discard unsaved project details?')) {select.value=activeProjectId;return;}
+    if (!id && projectDetailsDirty(activeProjectId) && !confirm('Discard unsaved project details?')) {select.value=activeProjectId;return;}
     if (id) await selectProject(id);
     else if(setActiveProject('')) {
       projectRequest++;activeDetails=null; $('project-form').hidden=true; $('project-id').value=''; $('project-empty').hidden=false;renderProjectList();
@@ -133,8 +137,8 @@
     $('navigation').hidden=!sideVisible;
     $('toggle-sidebar').setAttribute('aria-expanded',sideVisible);
     $('terminal-dock').hidden=!dock; $('inspector').hidden=!inspect;
-    $('toggle-terminal').setAttribute('aria-pressed',dock||current==='terminal');
-    $('toggle-ai').setAttribute('aria-pressed',inspect||current==='ai');
+    $('toggle-terminal').setAttribute('aria-pressed',dock);
+    $('toggle-ai').setAttribute('aria-pressed',inspect);
     requestAnimationFrame(resizeTerminal);
   }
   function resize(id,key,direction,vertical=false) {
@@ -208,13 +212,13 @@
   }
   function toggleDock() {
     if(current==='terminal') {
-      const next=tabs.findLast(id=>id!=='terminal')||'projects';
+      const next=tabs.findLast(id=>id!=='terminal'&&(!inspect||id!=='ai'))||'projects';
       open(next);
     }
     dock=!dock;render();if(dock)requestAnimationFrame(()=>term?.focus());
   }
   function toggleAI() {
-    if(current==='ai')open(tabs.findLast(id=>id!=='ai')||'terminal');
+    if(current==='ai')open(tabs.findLast(id=>id!=='ai'&&(!dock||id!=='terminal'))||(dock?'projects':'terminal'));
     inspect=!inspect;
     if(inspect)window.ccAI?.setSourceTab(current);
     render();

@@ -1,32 +1,15 @@
 *{box-sizing:border-box}
-:root{--bg:#080808;--sidebar:#100e0d;--panel:#171717;--panel2:#211b17;--border:#3a2b23;--text:#f4eee8;--muted:#b5aaa1;--accent:#ff8a3d;--accent2:#2b190f;--danger:#df554d}
 body{margin:0;height:100vh;overflow:hidden;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px}
 button,input,select,textarea{font:inherit}
 button{border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.app{display:grid;grid-template-columns:210px minmax(500px,1fr) 285px;min-width:980px;height:100vh}
-.sidebar{display:flex;flex-direction:column;padding:22px 14px;background:var(--sidebar);border-right:1px solid var(--border)}
-.brand{display:flex;align-items:center;gap:10px;padding:0 8px 28px}
-.brand-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #7a3515;border-radius:9px;background:var(--accent2);color:var(--accent);font-weight:800}
-.brand h1{margin:0;font-size:17px;letter-spacing:.2px}
-.brand p{margin:2px 0 0;color:var(--muted);font-size:11px}
-.nav-label,.eyebrow{margin:0 8px 10px;color:#b39a89;font-size:10px;font-weight:700;letter-spacing:1.4px}
 .tool-tab{display:flex;align-items:center;gap:11px;width:100%;margin:2px 0;padding:11px 12px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted);text-align:left}
-.tool-tab span{width:17px;color:#a8978c;text-align:center}
-.tool-tab:hover{background:var(--panel2);color:var(--text)}
-.tool-tab.active{border-color:#7a3515;background:var(--accent2);color:var(--accent)}
-.tool-tab.active span{color:var(--accent)}
-.sidebar-footer{display:flex;align-items:center;gap:8px;margin-top:auto;padding:14px 9px 2px;border-top:1px solid var(--border);color:var(--muted);font-size:11px;overflow:hidden}
-.sidebar-footer span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.status-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
 .workspace{min-width:0;overflow:hidden}
 .tool-workspace{display:none;height:100%;padding:25px 28px}
 .tool-workspace.active{display:flex;flex-direction:column}
 .workspace-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:19px}
-.workspace-header .eyebrow,.detail-heading .eyebrow,.context-heading .eyebrow{margin-left:0}
 .workspace-header h2{margin:0 0 5px;font-size:23px}
 .workspace-header p:not(.eyebrow){margin:0;color:var(--muted)}
-.project-chip{max-width:220px;padding:7px 10px;border:1px solid var(--border);border-radius:20px;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card{border:1px solid var(--border);border-radius:10px;background:var(--panel)}
 .primary,.secondary{padding:9px 13px;border-radius:6px}
 .primary{background:var(--accent);color:#1b0b02;font-weight:700}
@@ -45,7 +28,6 @@ textarea{resize:vertical}
 .form-heading{display:flex;align-items:start;justify-content:space-between;gap:20px}
 .form-heading label{font-weight:700}
 .form-heading p{margin:4px 0 13px;color:var(--muted);font-size:12px}
-.project-select{max-width:240px}
 .input-row{display:grid;grid-template-columns:minmax(150px,1fr) 175px 95px 75px;gap:8px}
 .scan-options{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:13px}
 .scan-options label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
