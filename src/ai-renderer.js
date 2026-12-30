@@ -31,6 +31,7 @@
       const result = await api.agentConfigure({ projectId:id, mode });
       if (version !== generation) return;
       if (!result.ok) throw Error(result.error);
+      el('agent-indicator').textContent = result.mode === 'assistant' ? 'Chat only' : result.mode === 'interactive' ? 'Interactive agent' : 'Read-only agent';
       agentMode = result.mode; agentFolder = result.folder; el('agent-mode').value = agentMode;
       agentReady = true;
     } catch (error) { if (version === generation) { el('agent-mode').value = 'assistant'; agentMode = 'assistant'; agentFolder = ''; mark(error.message); } }
@@ -56,7 +57,7 @@
     const options={
       diagnostic:['macOS version','system architecture','memory capacity','disk space','network interfaces','Nmap version','TShark version','Ollama version'],
       project_files:['notes','scans'],project_read:['notes','scans'],configure_nmap:['quick','basic','service'],
-      open_tab:['terminal','nmap','wireshark','projects','notes','ai']
+      open_tab:window.CCTools.ids
     }[action]||[];
     const placeholders={find_files:'Filename keyword',read_file:'Relative path, e.g. src/index.js',project_read:'Exact filename',web_search:'Public CVE ID or product keyword',docs:'Tool name, e.g. Nmap',configure_nmap:'Exact project host'};
     choice.replaceChildren(...options.map(option=>new Option(option,option)));choice.hidden=!options.length;
@@ -64,6 +65,7 @@
   }
   el('agent-shortcut').addEventListener('change',shortcutFields);shortcutFields();
   el('agent-shortcut-prepare').addEventListener('click',async()=>{
+    el('shortcut-error').textContent='';
     const name=el('agent-shortcut').value,choice=el('agent-shortcut-choice').value,value=el('agent-shortcut-value').value.trim(),action={action:name};
     if(name==='diagnostic')action.command=choice;
     if(name==='find_files'||name==='web_search'||name==='docs')action.query=value;
@@ -78,8 +80,8 @@
       if(version!==generation)return;
       if(!response.ok)throw Error(response.error);
       pendingAction=response.proposal;
-      mark('Review the proposed action below.');
-    }catch(error){if(version===generation)mark(error.message);}
+      byId('guide-dialog').close(); mark('Review the proposed action below.');
+    }catch(error){if(version===generation){mark(error.message);el('shortcut-error').textContent=error.message;}}
     finally{if(version===generation){agentBusy=false;renderHistory();}}
   });
   async function executeView(action, version) {
@@ -254,6 +256,7 @@
     statusReady = false; mark('Checking local Ollama…'); updateControls();
     try {
       const result = await api.aiStatus();
+      el('model-indicator').textContent=result.ok?'Ollama connected':'Ollama offline';
       el('ai-model').replaceChildren();
       if (result.setupCommand) el('setup-command').textContent = result.setupCommand;
       const checks = el('setup-checks'); checks.replaceChildren();

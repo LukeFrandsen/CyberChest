@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto');
 const { isIP } = require('node:net');
 const run = promisify(execFile);
 const MODES = ['assistant', 'read-only', 'interactive'];
-const TABS = ['terminal', 'nmap', 'wireshark', 'projects', 'notes', 'ai'];
+const { ids: TABS } = require('./src/tools');
 // Fixed executable paths and arguments, never model-generated shell text.
 const COMMANDS = Object.freeze({
   'macOS version': ['/usr/bin/sw_vers'],
