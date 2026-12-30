@@ -9,11 +9,19 @@ on:
         description: 'Existing version tag to build (for example v1.3.0)'
         required: true
         type: string
+      runner:
+        description: 'Apple Silicon hosted runner for a manual rebuild'
+        default: 'macos-15'
+        required: true
+        type: choice
+        options:
+          - macos-15
+          - macos-26
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 30
     permissions:
       contents: write
@@ -86,6 +94,10 @@ jobs:
 
           The model runs locally and may make mistakes. Review screenshots and tool output before explicitly sharing them, and only test authorized systems. Existing project files are retained. See the README and CHANGELOG for details.
           NOTES
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite published artifacts."
+            exit 0
+          fi
           gh release create "$RELEASE_TAG" \
             "dist/CyberChest-$RELEASE_VERSION-arm64.dmg" \
             "dist/CyberChest-$RELEASE_VERSION-arm64.dmg.sha256" \
