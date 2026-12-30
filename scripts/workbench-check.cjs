@@ -2,6 +2,8 @@
 const fs=require('node:fs/promises'),path=require('node:path');
 module.exports=async({evaluate,win,rpc,delay})=>{
   const run=code=>evaluate(win,code);
+  await rpc(win,'Emulation.setDeviceMetricsOverride',{width:1280,height:820,deviceScaleFactor:1,mobile:false});
+  await delay(200);
   const check=await run(`(async()=>{
     const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
     const wait=async fn=>{for(let i=0;i<160;i++){if(fn())return;await new Promise(r=>setTimeout(r,50))}throw Error('Workbench readiness timeout')};
@@ -20,7 +22,7 @@ module.exports=async({evaluate,win,rpc,delay})=>{
     assert(byId('terminal-dock').contains(screen)&&byId('inspector').contains(byId('ai-prompt')),'dock placement');
     assert(draft===byId('ai-prompt').value,'AI draft lost');
     byId('resize-sidebar').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
-    assert(Number(byId('resize-sidebar').getAttribute('aria-valuenow'))>232,'sidebar resize');
+    assert(Number(byId('resize-sidebar').getAttribute('aria-valuenow'))>232,'sidebar resize '+innerWidth+' '+byId('resize-sidebar').outerHTML);
     byId('scan-target').value='127.0.0.1';byId('scan-target').dispatchEvent(new Event('input'));await updateCommandPreview();
     return true;
   })()`);
@@ -38,8 +40,8 @@ module.exports=async({evaluate,win,rpc,delay})=>{
     const errors=await run(`['workbench','stage','navigation','terminal-dock','inspector','ai-send','scan-button'].filter(id=>{
       const el=byId(id),r=el.getBoundingClientRect();return !el.hidden&&(r.width<1||r.left<0||r.right>innerWidth+1||r.top>=innerHeight);
     })`);
-    if(errors.length)throw Error(width+' layout out of bounds: '+errors.join(','));
     if(width===850)await screenshot('compact');
+    if(errors.length)throw Error(width+' layout out of bounds: '+errors.join(','));
   }
   await run("byId('ai-close').click();byId('close-terminal').click();switchTool('terminal');true");
   await screenshot('terminal');

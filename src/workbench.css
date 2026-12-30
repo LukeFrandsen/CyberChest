@@ -167,3 +167,10 @@ summary:hover{color:var(--text)}
 }
 @media(max-height:660px){.tool-tab{min-height:28px;padding:5px 9px}.nav-label{margin:6px 9px 3px}.workspace-header{margin-bottom:9px}.tool-workspace{padding-top:12px}.ai-actions{top:9px}}
 @media(max-width:970px){.titlebar{gap:6px;padding:0 10px}.wordmark{font-size:14px}.search-trigger{width:200px}.work-status{gap:7px}}
+
+@media(max-height:630px){
+  #inspector .ai-toolbar,#inspector .agent-toolbar{padding:5px 9px;gap:4px}
+  #inspector .ai-messages{min-height:85px;flex-basis:85px}
+  #inspector .ai-composer textarea{min-height:46px;height:46px}
+  #inspector .ai-composer{padding:7px}
+}
