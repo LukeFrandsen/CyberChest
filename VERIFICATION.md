@@ -1,3 +1,13 @@
+# CyberChest 1.5.0 — Graphite Workbench
+
+December 30, 2026 · Version tag `v1.5.0` (commit `e0f8562`).
+
+- All 36 local tests passed on Apple Silicon. These include checks for duplicate registry entries, generated tool loading, project changes, real TShark file handling and a local macOS diagnostic.
+- The [desktop preview](https://github.com/LukeFrandsen/CyberChest/actions/runs/52813872545) exercised six views, file browsing, project evidence, tab navigation, resizing and the terminal and AI panels. We reviewed screenshots from a disposable test project. The layout checks included 1280 × 820, 1024 × 768 and 850 × 550.
+- The [Apple Silicon build](https://github.com/LukeFrandsen/CyberChest/actions/runs/52814741193) passed its test suite and ran the desktop regression against the packaged application with a simulated Ollama endpoint and approval dialog. The workflow verified the setup script, disk image and nested signatures on the app and its mounted copy.
+- The public DMG download matched both the checksum file and the GitHub asset digest (SHA-256 `07818b6e75e8383d350bcffb5cd92abd46678a08db8a35eab62236f5a579560e`).
+- This [preview](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.5.0) uses ad-hoc signing. Apple notarization, a fresh installation on a separate Mac and live model performance in this build remain unverified.
+
 # CyberChest 1.4.0 — agent and release verification
 
 December 30, 2026 · Version tag `v1.4.0` (commit `7ab9019`).
