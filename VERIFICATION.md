@@ -185,3 +185,20 @@ The project author's stated final submission plan is a **15-minute demonstration
 video and the GitHub repository link**. The existing requirement IDs provide the
 checklist for that demonstration. No additional requirements-document submission is
 assumed by this report.
+
+## CyberChest 1.3.0 preview verification
+
+- 28/28 Node automated tests passed on the development Mac, including local
+  Nmap loopback and TShark capture fixture tests, project-scoped AI history,
+  image attachment validation, storage and export.
+- The installed local Qwen 3.5 4B model answered a CyberChest-specific text
+  question correctly and identified both colors in a synthetic image.
+- The local Electron packaging stage produced an app with version 1.3.0 and
+  executable setup script. The disk-image stage was blocked by the environment
+  (hdiutil: Device not configured). A GitHub macOS runner builds and verifies the
+  preview DMG instead.
+- The dedicated graphical AI smoke test could not start Electron in the
+  restricted environment. Fresh installation, screenshot paste/preview in the
+  actual desktop window and the full setup script on a fresh Mac remain pending.
+- The GitHub workflow creates a prerelease after successful builds and DMG checks;
+  it does not replace the stable release automatically.

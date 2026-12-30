@@ -55,3 +55,11 @@
 - The macOS installer is unsigned/unnotarized; Nmap and TShark are installed separately.
 - Intel macOS and Linux packaging are unverified; Windows is unsupported.
 - Eleven development-tool audit findings remain (10 moderate, 1 high); the npm production audit has zero findings. See [verification](VERIFICATION.md).
+
+## 1.3.0 (preview)
+
+- Added a local CyberChest-aware Ollama chat tab with project-scoped history,
+  screenshot paste/drop/upload and explicit tool-output sharing.
+- Added project-local Markdown image attachments, inline evidence previews,
+  image-aware journal export, and AI-to-journal workflow.
+- Added one-command macOS dependency/model setup and in-app manual setup guide.

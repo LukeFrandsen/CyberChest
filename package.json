@@ -1,6 +1,6 @@
 {
   "name": "cyberchest",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -8,7 +8,9 @@
     "postinstall": "electron-rebuild -f -w node-pty",
     "rebuild": "electron-rebuild -f -w node-pty",
     "test": "node --test",
-    "test:desktop": "node scripts/desktop-smoke.cjs"
+    "test:desktop": "node scripts/desktop-smoke.cjs",
+    "setup:macos": "bash scripts/setup-macos.sh",
+    "test:desktop:ai": "node scripts/desktop-ai-smoke.cjs"
   },
   "keywords": [],
   "author": "Luke Frandsen",
@@ -40,6 +42,12 @@
       "src/**/*",
       "package.json",
       "README.md"
+    ],
+    "extraResources": [
+      {
+        "from": "scripts/setup-macos.sh",
+        "to": "setup-macos.sh"
+      }
     ]
   },
   "repository": {

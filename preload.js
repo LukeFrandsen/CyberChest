@@ -11,6 +11,14 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld("cyberChest", {
+  copyText: text => ipcRenderer.invoke("clipboard:copy-text", text),
+  aiStatus: () => ipcRenderer.invoke("ai:status"),
+  aiChat: input => ipcRenderer.invoke("ai:chat", input),
+  aiCancel: () => ipcRenderer.invoke("ai:cancel"),
+  aiHistoryRead: id => ipcRenderer.invoke("ai:history-read", id),
+  aiHistorySave: input => ipcRenderer.invoke("ai:history-save", input),
+  saveNoteImage: input => ipcRenderer.invoke("notes:image-save", input),
+  readNoteImage: input => ipcRenderer.invoke("notes:image-read", input),
   detectTshark: () => ipcRenderer.invoke('wireshark:detect'),
   startCapture: (request) => ipcRenderer.invoke('wireshark:start', request),
   stopCapture: () => ipcRenderer.invoke('wireshark:stop'),

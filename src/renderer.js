@@ -10,6 +10,8 @@ function mayDiscard() { return !noteDirty || confirm("Discard unsaved note chang
 let noteDirty = false;
 
 function switchTool(tool) {
+  const previous = document.querySelector(".tool-tab.active[data-tool]")?.dataset.tool;
+  if (tool === "ai" && previous !== "ai") window.ccAI?.setSourceTab(previous);
   document.querySelectorAll(".tool-tab[data-tool]").forEach((tab) => {
     const selected = tab.dataset.tool === tool;
     tab.classList.toggle("active", selected);
@@ -17,10 +19,11 @@ function switchTool(tool) {
     else tab.removeAttribute("aria-current");
   });
   document.querySelectorAll(".tool-workspace").forEach((panel) => panel.classList.toggle("active", panel.id === tool + "-workspace"));
-  const contexts = { wireshark: "wireshark-context", terminal: "file-tree", nmap: "network-tree", projects: "project-context", notes: "notes-context" };
+  const contexts = { wireshark: "wireshark-context", terminal: "file-tree", nmap: "network-tree", projects: "project-context", notes: "notes-context", ai: "ai-context" };
   document.querySelectorAll(".context-content").forEach((panel) => panel.classList.toggle("active", panel.id === contexts[tool]));
   if (tool === "terminal") requestAnimationFrame(() => { resizeTerminal(); term?.focus(); });
   if (tool === "notes") loadNotesForProject();
+  if (tool === "ai") window.ccAI?.activate();
 }
 
 document.querySelectorAll(".tool-tab[data-tool]").forEach((tab) => tab.addEventListener("click", () => switchTool(tab.dataset.tool)));
@@ -33,6 +36,7 @@ function setActiveProject(id) {
     byId('note-list').replaceChildren();
   }
   activeProjectId = id || "";
+  window.ccAI?.projectChanged();
   const project = projects.find((item) => item.id === activeProjectId);
   byId("active-project-label").textContent = project ? project.name : "No project selected";
   document.querySelectorAll(".current-project-chip").forEach((chip) => chip.textContent = project ? project.name : "No project");
@@ -251,6 +255,7 @@ async function openNote(name) {
   byId("note-save-status").textContent = "Saved";
   await loadNotesForProject();
   highlightNoteSearch();
+  window.ccAI?.refreshNoteImages();
 }
 
 const noteDialog = byId("note-dialog");
@@ -340,7 +345,7 @@ function renderHistory(details) {
 }
 byId('refresh-history').addEventListener('click', () => { if (activeProjectId) selectProject(activeProjectId); });
 byId('note-search').addEventListener('input', () => { loadNotesForProject(); highlightNoteSearch(); });
-byId('export-note').addEventListener('click', async () => { const result = await api.exportNote({ name: byId('note-name').value, content: byId('note-content').value }); if (!result.ok) reportError(result.error); });
+byId('export-note').addEventListener('click', async () => { const result = await api.exportNote({ projectId: noteProjectId, name: byId('note-name').value, content: byId('note-content').value }); if (!result.ok) reportError(result.error); });
 byId('scan-to-note').addEventListener('click', async () => {
   if (!scanCompleted) return reportError('Complete a successful scan first.');
   if (!currentNote || noteProjectId !== activeProjectId) return reportError('Open a journal entry in the selected project first.');

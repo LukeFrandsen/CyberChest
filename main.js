@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require("electron");
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs/promises");
@@ -12,6 +12,8 @@ const { safeSegment, atomicWrite, serialized, saveNote } = require("./storage");
 const { buildProjectReport } = require("./project-report");
 const { parseResults } = require("./nmap-results");
 const { detectNmap } = require("./dependencies");
+const localAI = require("./local-ai");
+const { saveImage, readImage, exportImages } = require("./image-assets");
 const runFile = promisify(execFile);
 const page = pathToFileURL(
   path.join(__dirname, "src/index.html")
@@ -706,6 +708,73 @@ ipcMain.handle("projects:open-folder", async (event, projectId) => {
   }
 });
 
+// Local-only chat and project-scoped attachments. Never pass arbitrary URLs,
+ // paths, or shell commands through these handlers.
+let aiController = null;
+async function historyFile(projectId) {
+  if (projectId) return path.join((await loadProject(projectId)).folder, "ai-chat.json");
+  const folder = app.getPath("userData");
+  await fs.mkdir(folder, { recursive: true });
+  return path.join(folder, "ai-chat.json");
+}
+ipcMain.handle("clipboard:copy-text", (event, text) => {
+  trusted(event); if (typeof text !== 'string' || text.length > 500000) throw Error('Invalid clipboard text.');
+  clipboard.writeText(text);
+});
+ipcMain.handle("ai:status", async event => {
+  trusted(event);
+  const setupPath = app.isPackaged ? path.join(process.resourcesPath, "setup-macos.sh") : path.join(__dirname, "scripts", "setup-macos.sh");
+  const setupCommand = "bash " + "'" + setupPath.replace(/'/g, "'\"'\"'") + "'";
+  const [nmap, tshark] = await Promise.all([detectNmap().then(() => true, () => false), capture.detect().then(() => true, () => false)]);
+  const dependencies = { Nmap: nmap, TShark: tshark };
+  try { return { ok: true, models: await localAI.installedModels(), defaultModel: localAI.DEFAULT_MODEL, setupCommand, dependencies }; }
+  catch (error) { return { ok: false, error: error.message, setupCommand, dependencies }; }
+});
+ipcMain.handle("ai:history-read", async (event, projectId) => {
+  trusted(event);
+  try {
+    const file = await historyFile(projectId);
+    let stat; try { stat = await fs.lstat(file); } catch (error) { if (error.code === "ENOENT") return { ok: true, messages: [] }; throw error; }
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 32 * 1024 * 1024) throw Error("Invalid saved chat file.");
+    return { ok: true, messages: localAI.validateHistory(await readJson(file, [])) };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle("ai:history-save", async (event, input) => serialized(async () => {
+  trusted(event);
+  try {
+    const file = await historyFile(input?.projectId);
+    await writeJson(file, localAI.validateHistory(input?.messages));
+    return { ok: true };
+  } catch (error) { return { ok: false, error: error.message }; }
+}));
+ipcMain.handle("ai:chat", async (event, input) => {
+  trusted(event);
+  if (aiController) return { ok: false, error: "A local AI request is already running." };
+  const controller = new AbortController(); aiController = controller;
+  const timeout = setTimeout(() => controller.abort(), 180000);
+  try {
+    const project = input?.projectId ? (await loadProject(input.projectId)).metadata : null;
+    const [nmap, tshark] = await Promise.all([detectNmap().then(() => true, () => false), capture.detect().then(() => true, () => false)]);
+    const content = await localAI.chat({
+      model: input?.model, messages: input?.messages, signal: controller.signal,
+      context: { version: app.getVersion(), platform: process.platform, project, activeTab: input?.activeTab, nmap, tshark }
+    });
+    return { ok: true, content };
+  } catch (error) { return { ok: false, error: controller.signal.aborted ? "AI request stopped or timed out." : error.message }; }
+  finally { clearTimeout(timeout); if (aiController === controller) aiController = null; }
+});
+ipcMain.handle("ai:cancel", event => { trusted(event); aiController?.abort(); return { ok: true }; });
+ipcMain.handle("notes:image-save", async (event, input) => serialized(async () => {
+  trusted(event);
+  try { const { folder } = await loadProject(input?.projectId); return { ok: true, relative: await saveImage(folder, input?.data) }; }
+  catch (error) { return { ok: false, error: error.message }; }
+}));
+ipcMain.handle("notes:image-read", async (event, input) => {
+  trusted(event);
+  try { const { folder } = await loadProject(input?.projectId); return { ok: true, data: await readImage(folder, input?.relative) }; }
+  catch (error) { return { ok: false, error: error.message }; }
+});
+
 ipcMain.handle("notes:read", async (event, input) => {
   trusted(event);
   try {
@@ -773,6 +842,10 @@ ipcMain.handle('notes:export', async (event, input) => {
   try {
     const result = await dialog.showSaveDialog(window, { defaultPath: noteFilename(input.name), filters: [{ name: 'Markdown', extensions: ['md'] }] });
     if (result.canceled) return { ok: true, cancelled: true };
+    if (input.projectId) {
+      const { folder } = await loadProject(input.projectId);
+      await exportImages(folder, String(input.content), result.filePath);
+    }
     await atomicWrite(result.filePath, String(input.content)); return { ok: true };
   } catch (error) { return { ok: false, error: error.message }; }
 });
@@ -809,6 +882,7 @@ function createWindow() {
     }
   );
 
+  window.webContents.on("did-start-loading", () => aiController?.abort());
   window.webContents.on("did-start-loading", stopShell);
   window.webContents.on("did-start-loading", stopNmap);
   window.webContents.on("did-start-loading", () => capture.cleanup().catch(console.error));
@@ -817,6 +891,7 @@ function createWindow() {
   window.webContents.on("render-process-gone", () => capture.cleanup().catch(console.error));
 
   window.on("closed", () => {
+    aiController?.abort();
     stopShell();
     stopNmap();
     capture.cleanup().catch(console.error);

@@ -154,3 +154,73 @@ Deletion moves notes, scans, commands, and files together to Trash. It does not
 permanently erase them or free their disk space until you empty Trash. To recover,
 move the project folder from Trash back to the projects location shown in the
 app, then restart CyberChest.
+
+## CyberChest 1.3.0 preview
+
+### One-command macOS setup
+
+After installing the updated DMG to Applications, open Terminal and run:
+
+```sh
+bash /Applications/CyberChest.app/Contents/Resources/setup-macos.sh
+```
+
+For a source checkout, run `npm run setup:macos` instead. The script checks for
+Homebrew, Nmap, TShark, the macOS capture permission helper, and Ollama; installs
+missing components and downloads the 3.3 GB Qwen 3.5 4B community-modified local
+model. Internet, sufficient disk space, and possibly macOS administrator approval
+are required. If prompted, restart after installing packet capture permissions.
+This script is for macOS; Linux setup remains manual. It does not change saved
+projects or remove existing models. Source development additionally requires
+Node.js 22+, `npm ci` and `npm start`.
+
+### AI Assistant
+
+Select a project (optional), open AI Assistant, click Refresh, and choose a local
+model. The selected project has a separate saved chat; without a project a private
+app-local chat file is used. Chat and screenshots are saved on disk in cleartext;
+use New chat to clear that history. The chat sends the current app capabilities,
+detected Nmap/TShark availability, selected project metadata, and a bounded recent
+message window to the local Ollama server at 127.0.0.1:11434. The model receives
+no files, screen access, terminal control, or internet access automatically.
+Review responses before using commands; a small community-modified model can be
+wrong. Only test authorized targets.
+
+- Paste an image into the composer, drag it into the composer, or Add image.
+- PNG, JPEG and WebP, up to 6 MB; one image per request for limited memory.
+- Select terminal output and click Analyze selection, or use Analyze with AI after
+  a completed Nmap scan or Analyze visible packets for a limited displayed packet
+  excerpt. These populate a draft; review it and explicitly send.
+- Copy code, stop a response, and save a reply (and its preceding screenshot) to an
+  open journal note in the same project. Save the note after reviewing.
+- The first run may be slow on 8 GB Macs; the assistant limits context to 4096
+  tokens and uses only recent conversation text and the most recent attached image.
+
+### Journal evidence
+
+Open a project note; paste screenshots directly into the Markdown editor, drag
+images into the editor, or use Add image. Up to four files can be added at once.
+Images are stored as UUID-named PNG/JPEG/WebP files in `notes/assets/`, with
+relative Markdown references inserted at your cursor. Edit the alt text in the
+Markdown to change captions. Previews appear below the editor; enlarge or send
+one to AI. Save the note normally. Unsaved/removed references do not delete the
+asset file (avoids data loss for other notes); back up the entire project.
+
+Individual Markdown exports copy referenced images into an adjacent `assets/`
+folder without overwriting conflicting files. Project report export is still a
+text-only aggregate, not a bundled evidence archive; retain the project folder.
+
+### Release status
+
+The Apple Silicon 1.3.0 preview DMG is built by GitHub Actions when the version
+tag is pushed. When that build passes, the DMG and SHA-256 checksum are attached
+to the [1.3.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.3.0).
+The 1.2.0 link above remains the stable download while independent installation
+and full graphical verification of 1.3.0 are pending. This update does not embed
+the AI weights in the DMG; Ollama is the local runtime and the setup script
+downloads weights on the user's machine.
+
+To verify the new desktop workflow using an isolated Electron profile and mocked
+Ollama response, run `npm run test:desktop:ai` in a graphical session. The unit
+suite exercises local API inputs, project history isolation, image storage and
+export; this desktop test checks paste, preview, send-to-AI and journal saving.

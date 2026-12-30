@@ -205,3 +205,33 @@ input[type="checkbox"] { accent-color: var(--orange); }
 .project-report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:18px;border-top:1px solid var(--border)}
 button.danger{background:#702d2b;color:#ffe4df;border:1px solid #b05a51}button.danger:hover{background:#873b36}
 #delete-project-dialog{width:min(570px,calc(100vw - 40px))}#delete-project-dialog p{line-height:1.5;overflow-wrap:anywhere}#delete-project-dialog .form-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Local assistant and journal evidence: same palette as the workspace. */
+.ai-shell { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; }
+.ai-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px; border-bottom:1px solid var(--border); }
+.ai-toolbar label,.ai-toolbar #ai-status { color:var(--muted); font-size:12px; }
+.ai-toolbar select { max-width:100%; flex:1; min-width:140px; }
+.ai-toolbar #ai-status { flex-basis:100%; }
+.ai-messages { flex:1; min-height:120px; overflow:auto; display:flex; flex-direction:column; gap:12px; padding:14px; }
+.ai-empty { color:var(--muted); padding:12px; font-size:13px; }
+.ai-message { padding:13px; border:1px solid var(--border); border-radius:9px; overflow-wrap:anywhere; max-width:94%; }
+.ai-message.user { background:var(--panel2); align-self:flex-end; }
+.ai-message.assistant { align-self:flex-start; background:#0c0c0c; }
+.ai-message-role { display:block; color:var(--accent); font-size:12px; margin-bottom:8px; }
+.ai-text { white-space:pre-wrap; line-height:1.55; font-size:13px; }
+.ai-code { padding:10px; overflow:auto; background:#050505; border:1px solid var(--border); border-radius:5px; white-space:pre; }
+.ai-message-actions,.ai-compose-actions,.attachment-strip { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.ai-composer { padding:12px; border-top:1px solid var(--border); }
+.ai-composer textarea { width:100%; resize:vertical; min-height:65px; max-height:150px; }
+.ai-compose-actions #ai-send { margin-left:auto; }
+.image-zoom { padding:3px; max-width:100%; }
+.image-thumb { display:block; max-height:160px; max-width:100%; object-fit:contain; }
+.note-images { display:flex; flex-wrap:wrap; gap:8px; padding:12px; border-top:1px solid var(--border); overflow:auto; max-height:230px; flex-shrink:0; }
+.note-figure { margin:0; display:flex; flex-direction:column; align-items:flex-start; gap:5px; max-width:220px; }
+.note-figure figcaption { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+#image-dialog { max-width:90vw; width:auto; }
+#large-image { display:block; max-width:82vw; max-height:75vh; object-fit:contain; margin:10px auto; }
+.setup-command { white-space:pre-wrap; overflow-wrap:anywhere; padding:10px; font-size:11px; background:#080808; border:1px solid var(--border); border-radius:6px; }
+#ai-context details { margin-top:12px; font-size:12px; }
+
+.setup-checks { padding-left: 17px; color:var(--muted); font-size:12px; line-height:1.6; }

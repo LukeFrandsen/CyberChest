@@ -1,0 +1,67 @@
+name: Build macOS prerelease
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check version and architecture
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          version="$(node -p 'require("./package.json").version')"
+          test "$GITHUB_REF_NAME" = "v$version"
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm test
+      - name: Build Apple Silicon DMG
+        run: npm run dist -- --mac --arm64 --publish never
+      - name: Verify bundled setup script and disk image
+        run: |
+          set -euo pipefail
+          app="dist/mac-arm64/CyberChest.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$RELEASE_VERSION"
+          test -x "$app/Contents/Resources/setup-macos.sh"
+          bash -n "$app/Contents/Resources/setup-macos.sh"
+          dmg="dist/CyberChest-$RELEASE_VERSION-arm64.dmg"
+          test -s "$dmg"
+          hdiutil verify "$dmg"
+          (cd dist && shasum -a 256 "CyberChest-$RELEASE_VERSION-arm64.dmg" > "CyberChest-$RELEASE_VERSION-arm64.dmg.sha256")
+      - name: Publish preview release with DMG and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          Apple Silicon macOS preview build. The application is unsigned and not notarized. Automated tests and disk image checks run before publishing; independent installation and full graphical verification are still required.
+
+          Install the DMG, then run the following in Terminal to configure Nmap, TShark, capture permissions, Ollama, and the local Qwen 4B model:
+
+          ```sh
+          bash /Applications/CyberChest.app/Contents/Resources/setup-macos.sh
+          ```
+
+          The model runs locally and may make mistakes. Review screenshots and tool output before explicitly sharing them, and only test authorized systems. Existing project files are retained. See the README and CHANGELOG for details.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/CyberChest-$RELEASE_VERSION-arm64.dmg" \
+            "dist/CyberChest-$RELEASE_VERSION-arm64.dmg.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "CyberChest $RELEASE_VERSION (Apple Silicon preview)" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
