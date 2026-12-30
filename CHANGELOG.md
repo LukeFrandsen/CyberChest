@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 — 2026-12-30
+
+- Add Assistant, Read-only agent, and Interactive agent permission modes with per-action native approval, expiring one-use proposals, cancellation, scope resets, and project-filtered activity history.
+- Execute fixed read-only macOS and installed-tool diagnostics without a shell; review results before sharing them with Ollama.
+- Search filenames and preview text in an explicitly selected specific folder; browse saved project notes/scans with bounded, symlink-aware access.
+- Research public CVEs/keywords via NIST NVD and discover official documentation links, without external transmission of chat history or screenshots.
+- Navigate CyberChest, prepare an exact project-host Nmap scan (manual execution), and inspect visible scan/packet results; draft reports in chat and save them to the journal.
+- Include manual tool shortcuts when the small model does not emit a valid proposal; retain screenshot support, setup, and existing data.
+- Preserve the 1.3.1 ad-hoc signature verification and add targeted agent regressions.
+
 ## 1.2.0 — 2026-12-09
 
 - Export saved project details and every Markdown note as one report with a table of contents.

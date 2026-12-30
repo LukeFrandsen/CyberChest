@@ -43,6 +43,11 @@ jobs:
       - run: npm test
       - name: Build Apple Silicon DMG
         run: npm run dist -- --mac --arm64 --publish never
+      - name: Packaged AI and agent desktop smoke test
+        timeout-minutes: 5
+        env:
+          CYBERCHEST_TEST_APP: ${{ github.workspace }}/dist/mac-arm64/CyberChest.app/Contents/MacOS/CyberChest
+        run: npm run test:desktop:ai
       - name: Verify code signature, bundled setup script and disk image
         run: |
           set -euo pipefail
@@ -69,7 +74,9 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          Apple Silicon macOS preview build. The application is ad-hoc signed for integrity, not signed with an Apple Developer ID certificate and not notarized. The build checks nested signatures on the packaged application and inside the mounted DMG before publishing. macOS may still require an explicit Privacy & Security approval from users who trust and verify this preview. Do not disable Gatekeeper. Independent installation and full graphical verification remain pending. The 1.3.1 build corrects the invalid signature in the 1.3.0 DMG.
+          Apple Silicon macOS preview build. The application is ad-hoc signed for integrity, not signed with an Apple Developer ID certificate and not notarized. The build checks nested signatures on the packaged application and inside the mounted DMG before publishing. macOS may still require an explicit Privacy & Security approval from users who trust and verify this preview. Do not disable Gatekeeper. The workflow also tests a disposable packaged desktop session with mocked Ollama and an approved macOS diagnostic. End-user installation on a separate Mac remains unverified.
+
+          **1.4.0:** Optional read-only and interactive agent modes, approved fixed diagnostics, scoped text-file and project evidence access, public NVD research, official documentation links, Nmap preparation, visible packet/scan review, tool shortcuts and local activity logging. The assistant does not run arbitrary shell commands or active scans automatically. Existing model weights, chats and journal files remain separate from the app.
 
           Install the DMG, then run the following in Terminal to configure Nmap, TShark, capture permissions, Ollama, and the local Qwen 4B model:
 

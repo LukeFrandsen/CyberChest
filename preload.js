@@ -12,6 +12,12 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld("cyberChest", {
   copyText: text => ipcRenderer.invoke("clipboard:copy-text", text),
+  agentConfigure: input => ipcRenderer.invoke("ai:agent-configure", input),
+  agentFolder: input => ipcRenderer.invoke("ai:agent-folder", input),
+  agentPrepare: input => ipcRenderer.invoke("ai:agent-prepare", input),
+  agentApprove: token => ipcRenderer.invoke("ai:agent-approve", token),
+  agentDecline: token => ipcRenderer.invoke("ai:agent-decline", token),
+  agentLog: projectId => ipcRenderer.invoke("ai:agent-log", projectId),
   aiStatus: () => ipcRenderer.invoke("ai:status"),
   aiChat: input => ipcRenderer.invoke("ai:chat", input),
   aiCancel: () => ipcRenderer.invoke("ai:cancel"),

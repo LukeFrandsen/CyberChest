@@ -13,6 +13,8 @@ const { buildProjectReport } = require("./project-report");
 const { parseResults } = require("./nmap-results");
 const { detectNmap } = require("./dependencies");
 const localAI = require("./local-ai");
+const agentTools = require("./agent-tools");
+const agent = new agentTools.AgentSession();
 const { saveImage, readImage, exportImages } = require("./image-assets");
 const runFile = promisify(execFile);
 const page = pathToFileURL(
@@ -708,8 +710,8 @@ ipcMain.handle("projects:open-folder", async (event, projectId) => {
   }
 });
 
-// Local-only chat and project-scoped attachments. Never pass arbitrary URLs,
- // paths, or shell commands through these handlers.
+// Local chat, project-scoped attachments, and explicitly approved agent actions.
+// Agent tools have their own fixed schemas and cannot invoke arbitrary IPC or shell commands.
 let aiController = null;
 async function historyFile(projectId) {
   if (projectId) return path.join((await loadProject(projectId)).folder, "ai-chat.json");
@@ -747,9 +749,149 @@ ipcMain.handle("ai:history-save", async (event, input) => serialized(async () =>
     return { ok: true };
   } catch (error) { return { ok: false, error: error.message }; }
 }));
+// Log action metadata only (not tool output or model messages), separated by project in the UI.
+async function agentLogFile() {
+  const folder = app.getPath("userData");
+  await fs.mkdir(folder, { recursive: true });
+  return path.join(folder, "agent-activity.json");
+}
+async function readAgentLog() {
+  const file = await agentLogFile();
+  try {
+    const stat = await fs.lstat(file);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1024 * 1024) throw Error("Invalid activity log.");
+    const entries = await readJson(file, []);
+    if (!Array.isArray(entries)) throw Error("Invalid activity log.");
+    return entries;
+  } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+}
+function recordAgent(entry, status) {
+  return serialized(async () => {
+    const entries = await readAgentLog();
+    entries.push({ at: new Date().toISOString(), projectId: entry.projectId, action: entry.action.action, status });
+    await writeJson(await agentLogFile(), entries.slice(-200));
+  });
+}
+let agentConfigRequest = 0;
+function agentGuard() { if (agent.controller) throw Error("An agent action is already in progress."); }
+ipcMain.handle("ai:agent-configure", async (event, input) => {
+  trusted(event);
+  try {
+    const request = ++agentConfigRequest;
+    const id = input?.projectId || "";
+    if (id !== agent.projectId) agent.reset();
+    if (id) await loadProject(id);
+    if (request !== agentConfigRequest) throw Error("Agent configuration superseded.");
+    return { ok: true, ...agent.configure(id, input?.mode) };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle("ai:agent-folder", async (event, input) => {
+  trusted(event);
+  try {
+    agentGuard();
+    if (agent.mode === "assistant" || (input?.projectId || "") !== agent.projectId) throw Error("Enable an agent mode in this project first.");
+    const revision = agent.revision;
+    if (input.clear === true) { agent.setFolder(""); return { ok: true, ...agent.snapshot() }; }
+    const result = await dialog.showOpenDialog(window, { title: "Choose a specific lab/source folder for read-only access", properties: ["openDirectory"] });
+    if (result.canceled) return { ok: true, cancelled: true, ...agent.snapshot() };
+    const folder = await agentTools.approvedRoot(result.filePaths[0]);
+    if (revision !== agent.revision) throw Error("Agent session changed. Choose the folder again.");
+    agent.setFolder(folder);
+    return { ok: true, ...agent.snapshot() };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle("ai:agent-log", async (event, projectId) => {
+  trusted(event);
+  try {
+    const id = projectId || "";
+    if (id) await loadProject(id);
+    return { ok: true, entries: (await readAgentLog()).filter(entry => entry.projectId === id).slice(-50).reverse() };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+// Manual shortcuts use the same proposal/approval path as model output.
+ipcMain.handle("ai:agent-prepare", async (event, input) => {
+  trusted(event);
+  try {
+    agentGuard();
+    if (aiController || (input?.projectId || "") !== agent.projectId) throw Error("Wait until the current agent session is ready.");
+    const state = agent.snapshot();
+    const project = state.projectId ? await loadProject(state.projectId) : null;
+    const exact = agentTools.validateAction(input?.action,state,project?.metadata?.target || "");
+    if (state.revision !== agent.revision) throw Error("Agent session changed.");
+    const proposal = agent.propose(JSON.stringify(exact),project?.metadata?.target || "",state.revision);
+    return { ok: true, proposal };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle("ai:agent-decline", async (event, token) => {
+  trusted(event);
+  try {
+    const entry = agent.take(token);
+    await recordAgent({ ...entry, projectId: agent.projectId }, "declined");
+    return { ok: true };
+  } catch (error) { return { ok: false, error: error.message }; }
+});
+ipcMain.handle("ai:agent-approve", async (event, token) => {
+  trusted(event);
+  let controller, entry;
+  try {
+    agentGuard();
+    if (aiController) throw Error("Wait for the AI response to finish.");
+    entry = { ...agent.take(token), projectId: agent.projectId };
+    controller = new AbortController();
+    agent.controller = controller;
+    const state = agent.snapshot();
+    const project = state.projectId ? await loadProject(state.projectId) : null;
+    const action = agentTools.validateAction(entry.action, state, project?.metadata?.target || "");
+    const check = () => {
+      if (controller.signal.aborted || state.revision !== agent.revision) throw Error("Agent action stopped or scope changed.");
+    };
+    check();
+    const info = action.action === "diagnostic"
+      ? "Runs a fixed read-only diagnostic (no shell): " + action.command
+      : action.action === "web_search"
+        ? "This exact public search query will be sent to NIST NVD over HTTPS. Do not approve private information."
+        : action.action === "configure_nmap"
+          ? "Prepares an Nmap scan of the exact selected project host. Confirm you have permission; you must still click Run in Nmap."
+          : ["visible_scan","visible_packets"].includes(action.action)
+            ? "Reads only the completed scan or packet rows currently visible in CyberChest, which may be from a different project. Review before sharing with the AI."
+            : ["find_files","read_file"].includes(action.action)
+              ? "Read-only access inside: " + state.folder
+              : "This action uses only the selected project or CyberChest interface.";
+    const answer = await dialog.showMessageBox(window, { type: "question", title: "Approve CyberChest agent action", message: "Allow this action once?", detail: info + "\n\n" + JSON.stringify(action, null, 2), buttons: ["Cancel", "Allow once"], defaultId: 0, cancelId: 0, noLink: true });
+    if (answer.response !== 1) { await recordAgent(entry, "declined"); return { ok: true, cancelled: true }; }
+    check();
+    await recordAgent(entry, "approved");
+    check();
+    let content;
+    if (action.action === "diagnostic") content = await agentTools.diagnostic(action.command,controller.signal);
+    else if (action.action === "find_files") content = await agentTools.findFiles(state.folder,action.query);
+    else if (action.action === "read_file") content = await agentTools.readScoped(state.folder,action.path);
+    else if (action.action === "web_search") content = await agentTools.webSearch(action.query,fetch,controller.signal);
+    else if (action.action === "docs") content = agentTools.docsSearch(action.query);
+    else if (action.action === "project_files" || action.action === "project_read") {
+      const root = await fs.realpath(project.folder);
+      const category = await agentTools.scopedPath(root,action.category);
+      content = action.action === "project_files" ? await agentTools.findFiles(category,"") : await agentTools.readScoped(category,action.name);
+    } else if (agentTools.VIEW_ACTIONS.has(action.action)) {
+      check();
+      await recordAgent(entry, "approved for interface");
+      check();
+      return { ok: true, view: action, projectId: state.projectId };
+    } else throw Error("Unsupported action.");
+    check();
+    await recordAgent(entry, "completed");
+    check();
+    return { ok: true, content: String(content).slice(0,5800) };
+  } catch (error) {
+    if (entry) await recordAgent(entry, "failed or stopped").catch(console.error);
+    return { ok: false, error: error.message };
+  } finally { if (controller && agent.controller === controller) agent.controller = null; }
+});
 ipcMain.handle("ai:chat", async (event, input) => {
   trusted(event);
-  if (aiController) return { ok: false, error: "A local AI request is already running." };
+  if (aiController || agent.controller) return { ok: false, error: "A local AI request or agent action is already running." };
+  agent.pending = null;
+  const state = agent.snapshot();
   const controller = new AbortController(); aiController = controller;
   const timeout = setTimeout(() => controller.abort(), 180000);
   try {
@@ -757,13 +899,18 @@ ipcMain.handle("ai:chat", async (event, input) => {
     const [nmap, tshark] = await Promise.all([detectNmap().then(() => true, () => false), capture.detect().then(() => true, () => false)]);
     const content = await localAI.chat({
       model: input?.model, messages: input?.messages, signal: controller.signal,
-      context: { version: app.getVersion(), platform: process.platform, project, activeTab: input?.activeTab, nmap, tshark }
+      context: { version: app.getVersion(), platform: process.platform, project, activeTab: input?.activeTab, nmap, tshark, agent: state.projectId === (input?.projectId || "") ? state : null }
     });
-    return { ok: true, content };
+    let proposal = null, proposalError = "";
+    if (!controller.signal.aborted && state.mode !== "assistant" && state.projectId === (input?.projectId || "")) {
+      try { proposal = agent.propose(content, project?.target || "", state.revision); }
+      catch (error) { proposalError = error.message; }
+    }
+    return { ok: true, content, proposal, proposalError };
   } catch (error) { return { ok: false, error: controller.signal.aborted ? "AI request stopped or timed out." : error.message }; }
   finally { clearTimeout(timeout); if (aiController === controller) aiController = null; }
 });
-ipcMain.handle("ai:cancel", event => { trusted(event); aiController?.abort(); return { ok: true }; });
+ipcMain.handle("ai:cancel", event => { trusted(event); aiController?.abort(); agent.controller?.abort(); agent.pending = null; return { ok: true }; });
 ipcMain.handle("notes:image-save", async (event, input) => serialized(async () => {
   trusted(event);
   try { const { folder } = await loadProject(input?.projectId); return { ok: true, relative: await saveImage(folder, input?.data) }; }
@@ -882,16 +1029,17 @@ function createWindow() {
     }
   );
 
-  window.webContents.on("did-start-loading", () => aiController?.abort());
+  window.webContents.on("did-start-loading", () => { aiController?.abort(); agentConfigRequest++; agent.reset(); });
   window.webContents.on("did-start-loading", stopShell);
   window.webContents.on("did-start-loading", stopNmap);
   window.webContents.on("did-start-loading", () => capture.cleanup().catch(console.error));
+  window.webContents.on("render-process-gone", () => { aiController?.abort(); agentConfigRequest++; agent.reset(); });
   window.webContents.on("render-process-gone", stopShell);
   window.webContents.on("render-process-gone", stopNmap);
   window.webContents.on("render-process-gone", () => capture.cleanup().catch(console.error));
 
   window.on("closed", () => {
-    aiController?.abort();
+    aiController?.abort(); agentConfigRequest++; agent.reset();
     stopShell();
     stopNmap();
     capture.cleanup().catch(console.error);

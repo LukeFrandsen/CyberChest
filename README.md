@@ -155,7 +155,7 @@ permanently erase them or free their disk space until you empty Trash. To recove
 move the project folder from Trash back to the projects location shown in the
 app, then restart CyberChest.
 
-## CyberChest 1.3.1 preview
+## CyberChest 1.4.0 preview
 
 ### One-command macOS setup
 
@@ -196,6 +196,54 @@ wrong. Only test authorized targets.
 - The first run may be slow on 8 GB Macs; the assistant limits context to 4096
   tokens and uses only recent conversation text and the most recent attached image.
 
+### Optional AI agent (1.4.0)
+
+The AI tab defaults to **Assistant** (chat and screenshots only). Switch to
+**Read-only agent** to request a limited filename search, read a text preview
+inside a specific folder you select, inspect saved notes/scans and currently
+visible completed Nmap or packet output, search the NIST NVD public CVE database,
+or find official documentation links. **Interactive agent** adds fixed
+read-only macOS/tool diagnostics, navigation and Nmap preparation for the exact
+single host in the selected project's target field. Nmap basic/quick/service
+presets are supported. The agent does not start scans or captures, execute
+arbitrary commands, use sudo, or write arbitrary files. You still click Run scan
+or operate the terminal manually.
+
+1. Select a project if applicable, open AI Assistant and choose an agent mode.
+2. For computer files, click **Choose folder** and select a specific lab/source
+   directory, not a system directory, home or broad Documents directory.
+3. Ask the model, e.g. "Use a diagnostic to report my macOS version", "List
+   project notes", "Research CVE-2024-3094", or "Prepare a quick scan of
+   the exact project target." Alternatively open **Tool shortcuts** in the AI
+   sidebar and prepare the action directly, even if Ollama is offline or the
+   small model cannot emit a valid proposal.
+4. Inspect the action card, click **Review & approve**, then approve the exact
+   action in the native dialog. No action runs from model text alone. A proposal
+   expires after five minutes and cannot be reused.
+5. Review the bounded output. **Add result to prompt** puts it in an editable
+   draft; send it to the model only after checking it for private information.
+   Ask for an assessment report draft, then use the existing **Save to journal**
+   and **Projects > Export** workflow.
+
+The fixed diagnostic list includes macOS version, architecture, memory, disk
+space, interface names, and Nmap/TShark/Ollama version checks. Folder reads
+reject hidden/sensitive filenames, traversal, symlinks, multi-link files and
+binary files; previews are bounded. These guards are defense-in-depth, not an
+OS sandbox or content-level secret detector: choose non-sensitive folders and
+review all text. The file search is bounded to 3,000 entries, six levels and 60
+matches; read previews are limited to text files up to 1 MB. Folder permission
+and agent mode reset on project change/restart. A local activity log records
+action types, timestamps and status (200 entries total, latest 50 per project);
+it does not store tool results or query contents. Chat history stores anything
+you explicitly send, in cleartext.
+
+**Web privacy:** live public NVD CVE/keyword results require internet access.
+Only the exact approved public query is sent to NVD; results may be incomplete
+or rate limited. Documentation discovery uses a curated official link catalog,
+not a general-purpose browser or live page reader. Verify original advisories
+for affected versions and remediation. No credentials or API key is required.
+The local model is still installed separately via the same one-command setup.
+
 ### Journal evidence
 
 Open a project note; paste screenshots directly into the Markdown editor, drag
@@ -212,11 +260,11 @@ text-only aggregate, not a bundled evidence archive; retain the project folder.
 
 ### Release status
 
-The Apple Silicon 1.3.1 preview DMG is built by GitHub Actions when the version
+The Apple Silicon 1.4.0 preview DMG is built by GitHub Actions when the version
 tag is pushed. When that build passes, the DMG and SHA-256 checksum are attached
-to the [1.3.1 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.3.1).
+to the [1.4.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.4.0).
 The 1.2.0 link above remains the stable download while independent installation
-and full graphical verification of 1.3.1 are pending. This update does not embed
+and local installation verification of 1.4.0 is pending. This update does not embed
 the AI weights in the DMG; Ollama is the local runtime and the setup script
 downloads weights on the user's machine.
 

@@ -235,3 +235,17 @@ button.danger{background:#702d2b;color:#ffe4df;border:1px solid #b05a51}button.d
 #ai-context details { margin-top:12px; font-size:12px; }
 
 .setup-checks { padding-left: 17px; color:var(--muted); font-size:12px; line-height:1.6; }
+
+/* Agent controls follow the existing theme; overall visual redesign is separate. */
+.agent-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:9px 12px; border-bottom:1px solid var(--border); font-size:12px; }
+.agent-toolbar label,.agent-scope { color:var(--muted); }
+.agent-toolbar select { flex:1; min-width:160px; }
+.agent-scope { flex-basis:100%; overflow-wrap:anywhere; }
+.agent-card { border:1px solid var(--border); border-left:3px solid var(--accent); padding:12px; border-radius:8px; background:var(--panel2); }
+.agent-card pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:240px; overflow:auto; font-size:12px; }
+.agent-card .ai-message-actions { margin-top:10px; }
+.agent-log { font-size:11px; max-height:220px; overflow:auto; }
+.agent-log p { border-bottom:1px solid var(--border); padding:6px 0; overflow-wrap:anywhere; margin:0; }
+
+#agent-shortcut, #agent-shortcut-choice, #agent-shortcut-value { width:100%; margin:6px 0; }
+#agent-shortcut-prepare { margin-top:4px; }

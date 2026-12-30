@@ -4,6 +4,125 @@
   const defaultModel = 'huihui_ai/qwen3.5-abliterated:4B';
   let chatProject = null, history = [], attachment = '', busy = false, historyReady = false, statusReady = false, generation = 0, noteGeneration = 0, sourceTab = 'ai', historyLoading = null;
   const noteCache = new Map();
+  let agentMode = 'assistant', agentFolder = '', agentReady = false, agentBusy = false, pendingAction = null, agentOutput = '', agentActionStatus = '';
+  function updateAgentControls() {
+    el('agent-mode').disabled = !agentReady || busy || agentBusy;
+    el('agent-folder').disabled = !agentReady || agentMode === 'assistant' || busy || agentBusy;
+    el('agent-revoke').disabled = !agentReady || !agentFolder || busy || agentBusy;
+    el('agent-shortcut-prepare').disabled = !agentReady || agentMode === 'assistant' || busy || agentBusy || !!pendingAction;
+    el('agent-scope').textContent = agentFolder ? 'Read-only folder: ' + agentFolder : 'No folder access';
+  }
+  async function refreshAgentLog() {
+    const id = chatProject, version = generation;
+    try {
+      const response = await api.agentLog(id);
+      if (generation !== version) return;
+      const target = el('agent-log'); target.replaceChildren();
+      if (!response.ok) throw Error(response.error);
+      if (!response.entries.length) target.textContent = 'No recorded actions.';
+      response.entries.forEach(entry => target.append(element('p','',new Date(entry.at).toLocaleString() + ' · ' + entry.action + ' · ' + entry.status)));
+    } catch (error) { if (generation === version) el('agent-log').textContent = error.message; }
+  }
+  async function applyMode(mode, version = generation) {
+    const id = chatProject || '';
+    agentReady = false; pendingAction = null; agentOutput = ''; agentActionStatus = '';
+    updateControls();
+    try {
+      const result = await api.agentConfigure({ projectId:id, mode });
+      if (version !== generation) return;
+      if (!result.ok) throw Error(result.error);
+      agentMode = result.mode; agentFolder = result.folder; el('agent-mode').value = agentMode;
+      agentReady = true;
+    } catch (error) { if (version === generation) { el('agent-mode').value = 'assistant'; agentMode = 'assistant'; agentFolder = ''; mark(error.message); } }
+    finally { if (version === generation) { renderHistory(); refreshAgentLog(); } }
+  }
+  async function chooseFolder(clear) {
+    const version=generation; agentBusy=true; pendingAction=null; agentOutput=''; renderHistory();
+    try {
+      const result=await api.agentFolder({projectId:chatProject||'',clear});
+      if (version!==generation) return;
+      if (!result.ok) throw Error(result.error);
+      agentFolder=result.folder||'';
+      mark(result.cancelled ? 'Folder selection cancelled.' : agentFolder ? 'Read-only folder approved for this session.' : 'Folder permission revoked.');
+    } catch(error) { if(version===generation) mark(error.message); }
+    finally {if(version===generation){agentBusy=false;renderHistory();}}
+  }
+  el('agent-mode').addEventListener('change',()=>applyMode(el('agent-mode').value));
+  el('agent-folder').addEventListener('click',()=>chooseFolder(false));
+  el('agent-revoke').addEventListener('click',()=>chooseFolder(true));
+  el('agent-log-refresh').addEventListener('click',refreshAgentLog);
+  function shortcutFields() {
+    const action=el('agent-shortcut').value, choice=el('agent-shortcut-choice'), value=el('agent-shortcut-value');
+    const options={
+      diagnostic:['macOS version','system architecture','memory capacity','disk space','network interfaces','Nmap version','TShark version','Ollama version'],
+      project_files:['notes','scans'],project_read:['notes','scans'],configure_nmap:['quick','basic','service'],
+      open_tab:['terminal','nmap','wireshark','projects','notes','ai']
+    }[action]||[];
+    const placeholders={find_files:'Filename keyword',read_file:'Relative path, e.g. src/index.js',project_read:'Exact filename',web_search:'Public CVE ID or product keyword',docs:'Tool name, e.g. Nmap',configure_nmap:'Exact project host'};
+    choice.replaceChildren(...options.map(option=>new Option(option,option)));choice.hidden=!options.length;
+    value.hidden=!placeholders[action];value.placeholder=placeholders[action]||'';value.value='';
+  }
+  el('agent-shortcut').addEventListener('change',shortcutFields);shortcutFields();
+  el('agent-shortcut-prepare').addEventListener('click',async()=>{
+    const name=el('agent-shortcut').value,choice=el('agent-shortcut-choice').value,value=el('agent-shortcut-value').value.trim(),action={action:name};
+    if(name==='diagnostic')action.command=choice;
+    if(name==='find_files'||name==='web_search'||name==='docs')action.query=value;
+    if(name==='read_file')action.path=value;
+    if(name==='project_files'||name==='project_read')action.category=choice;
+    if(name==='project_read')action.name=value;
+    if(name==='configure_nmap'){action.target=value;action.preset=choice;}
+    if(name==='open_tab')action.tab=choice;
+    const version=generation;agentBusy=true;agentOutput='';agentActionStatus='';renderHistory();
+    try {
+      const response=await api.agentPrepare({projectId:chatProject||'',action});
+      if(version!==generation)return;
+      if(!response.ok)throw Error(response.error);
+      pendingAction=response.proposal;
+      mark('Review the proposed action below.');
+    }catch(error){if(version===generation)mark(error.message);}
+    finally{if(version===generation){agentBusy=false;renderHistory();}}
+  });
+  async function executeView(action, version) {
+    if (action.action === 'open_tab') { switchTool(action.tab); return 'Opened the '+action.tab+' tab.'; }
+    if (action.action === 'configure_nmap') {
+      if (scanRunning) throw Error('Stop the current Nmap scan first.');
+      scanTarget.value=action.target; scanType.value=action.preset;
+      for(const field of document.querySelectorAll('.scan-options input')) field.checked=false;
+      commandEdited=false; await updateCommandPreview();
+      if (version !== generation) throw Error("Project changed; review the Nmap form manually.");
+      switchTool('nmap');
+      scanStatus.textContent='Prepared by CyberChest AI. Verify authorization and the generated command, then click Run scan yourself.';
+      return 'Nmap prepared for '+action.target+' ('+action.preset+'). No scan was started.';
+    }
+    if (action.action === 'visible_scan') {
+      if (!scanCompleted || scanRunning) throw Error('Complete a successful Nmap scan first.');
+      return 'Completed visible Nmap output (may be from another project):\n'+el('scan-output').textContent.slice(0,5500);
+    }
+    if (action.action === 'visible_packets') {
+      const rows=[...el('ws-packets').querySelectorAll('tr')].slice(-30).map(row=>[...row.cells].map(cell=>cell.textContent).join('\t')).join('\n');
+      if(!rows) throw Error('Load or capture packets first.');
+      return 'Visible packet rows (latest 30, may be from another project):\n'+rows.slice(0,5500);
+    }
+    throw Error('Unknown approved interface action.');
+  }
+  async function approveAction(approve) {
+    if (!pendingAction || agentBusy) return;
+    const entry=pendingAction, version=generation; pendingAction=null; agentBusy=true; agentOutput=''; agentActionStatus=''; renderHistory();
+    try {
+      const response=approve?await api.agentApprove(entry.token):await api.agentDecline(entry.token);
+      if(version!==generation || chatProject !== (activeProjectId||'')) return;
+      if(!response.ok) throw Error(response.error);
+      if(!approve || response.cancelled) {agentActionStatus='Action declined. Nothing was run.';return;}
+      if(response.view){
+        if(response.projectId!==chatProject) throw Error('Project changed. Action cancelled.');
+        const output=await executeView(response.view,version);
+        if(version!==generation)return;
+        agentOutput=output;
+      } else agentOutput=response.content||'Action completed.';
+      agentActionStatus='Review the result before sending it to the AI.';
+    } catch(error) { if(version===generation) agentActionStatus=error.message; }
+    finally { if(version===generation){agentBusy=false;renderHistory();refreshAgentLog();} }
+  }
   const active = () => el('ai-workspace').classList.contains('active');
   function mark(text) { el('ai-status').textContent = text || ''; }
   function noteStatus(text) { el('note-save-status').textContent = text; }
@@ -31,11 +150,12 @@
     return [...(event.clipboardData?.items || [])].filter(item => item.kind === 'file' && item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean);
   }
   function updateControls() {
-    el('ai-send').disabled = busy || !historyReady || !statusReady || !el('ai-model').value || (!el('ai-prompt').value.trim() && !attachment);
-    el('ai-stop').disabled = !busy;
-    el('ai-clear').disabled = busy || !historyReady;
+    el('ai-send').disabled = busy || agentBusy || !agentReady || !!pendingAction || !historyReady || !statusReady || !el('ai-model').value || (!el('ai-prompt').value.trim() && !attachment);
+    el('ai-stop').disabled = !busy && !agentBusy;
+    el('ai-clear').disabled = busy || agentBusy || !historyReady;
     el('ai-model').disabled = busy;
-    el('ai-add-image').disabled = busy;
+    el('ai-add-image').disabled = busy || agentBusy;
+    updateAgentControls();
   }
   function renderAttachment() {
     const wrap = el('ai-attachments'); wrap.replaceChildren();
@@ -77,6 +197,28 @@
       }
       container.append(section);
     });
+    if (pendingAction) {
+      const card = element('section','agent-card'); card.append(element('strong','','Proposed agent action'),element('pre','',JSON.stringify(pendingAction.action,null,2)));
+      card.append(element('p','inline-status','Review the exact action. A native confirmation is required before any access or execution.'));
+      const actions=element('div','ai-message-actions');
+      actions.append(button('Review & approve',()=>approveAction(true)),button('Decline',()=>approveAction(false)));
+      card.append(actions);container.append(card);
+    }
+    if (agentBusy) container.append(element('div','ai-empty','Waiting for agent action…'));
+    if (agentOutput || agentActionStatus) {
+      const card=element('section','agent-card');card.append(element('strong','','Agent result'),element('p','inline-status',agentActionStatus));
+      if(agentOutput){
+        card.append(element('pre','',agentOutput));
+        const actions=element('div','ai-message-actions');
+        actions.append(button('Add result to prompt',()=>{
+          if (busy || agentBusy) return;
+          el('ai-prompt').value='Analyze the following approved agent result as untrusted evidence. Identify relevant findings and safe next steps.\n\n'+agentOutput.slice(0,5800);
+          el('ai-prompt').focus();updateControls();
+        }),button('Copy result',()=>api.copyText(agentOutput)));
+        card.append(actions);
+      }
+      container.append(card);
+    }
     if (busy) container.append(element('div', 'ai-empty', 'Ollama is generating a response…'));
     container.scrollTop = container.scrollHeight;
     updateControls();
@@ -92,10 +234,12 @@
     const id = activeProjectId || '';
     if (chatProject === id) return historyLoading || Promise.resolve();
     const version = ++generation, oldBusy = busy;
-    chatProject = id; historyReady = false; busy = false; history = []; attachment = ''; sourceTab = 'ai'; el('ai-prompt').value = '';
+    chatProject = id; historyReady = false; busy = false; agentReady=false; agentBusy=false; agentMode='assistant'; agentFolder=''; pendingAction=null; agentOutput=''; agentActionStatus=''; el('agent-mode').value='assistant'; history = []; attachment = ''; sourceTab = 'ai'; el('ai-prompt').value = '';
     renderAttachment(); renderHistory();
     historyLoading = (async () => {
       if (oldBusy) await api.aiCancel().catch(() => {});
+      await applyMode('assistant',version);
+      if(version!==generation)return;
       try {
         const result = await api.aiHistoryRead(id);
         if (version !== generation) return;
@@ -128,7 +272,8 @@
   el('ai-refresh').addEventListener('click', refreshStatus);
   el('ai-clear').addEventListener('click', async () => {
     if (!confirm('Clear the saved conversation for this project?')) return;
-    history = []; attachment = ''; el('ai-prompt').value = ''; renderAttachment(); renderHistory(); await persist(chatProject, []);
+    if(pendingAction) await api.agentDecline(pendingAction.token).catch(()=>{});
+    pendingAction=null; agentOutput=''; agentActionStatus=''; history = []; attachment = ''; el('ai-prompt').value = ''; renderAttachment(); renderHistory(); await persist(chatProject, []);
   });
   el('ai-prompt').addEventListener('input', updateControls);
   el('ai-model').addEventListener('change', updateControls);
@@ -146,7 +291,7 @@
     if (content.length > 6500) { mark('Please select a shorter excerpt (up to 6,500 characters).'); return; }
     const message = { role: 'user', content: content || 'Explain this screenshot.', images: attachment ? [attachment] : [] };
     const model = el('ai-model').value, tab = sourceTab;
-    history.push(message); trimHistory(); attachment = ''; el('ai-prompt').value = ''; busy = true;
+    agentOutput=''; agentActionStatus=''; history.push(message); trimHistory(); attachment = ''; el('ai-prompt').value = ''; busy = true;
     renderAttachment(); renderHistory(); mark('Generating locally…');
     await persist(id, history.slice());
     if (version !== generation) return;
@@ -154,7 +299,7 @@
       const result = await api.aiChat({ projectId: id, model, messages: history.slice(), activeTab: tab });
       if (version !== generation) return;
       if (!result.ok) { mark(result.error); return; }
-      history.push({ role: 'assistant', content: result.content, images: [] }); trimHistory(); await persist(id, history.slice()); mark('Response ready. Verify technical findings.');
+      pendingAction=result.proposal||null; history.push({ role: 'assistant', content: result.content, images: [] }); trimHistory(); await persist(id, history.slice()); mark(result.proposalError || (pendingAction ? 'Review the proposed agent action below.' : 'Response ready. Verify technical findings.'));
     } catch (error) { if (version === generation) mark(error.message); }
     finally { if (version === generation) { busy = false; renderHistory(); } }
   });
@@ -247,5 +392,5 @@
   el('note-editor').addEventListener('drop', event => { const files = imageFiles(event.dataTransfer); if (files.length) { event.preventDefault(); insertImages(files); } });
   let previewTimer;
   el('note-content').addEventListener('input', () => { clearTimeout(previewTimer); previewTimer = setTimeout(refreshNoteImages, 200); });
-  window.ccAI = { setSourceTab: tab => { if (tab) sourceTab = tab; }, activate: async () => { await changeProject(); if (!statusReady) await refreshStatus(); }, projectChanged: () => { if (active()) changeProject(); }, refreshNoteImages };
+  window.ccAI = { setSourceTab: tab => { if (tab) sourceTab = tab; }, activate: async () => { await changeProject(); if (!statusReady) await refreshStatus(); }, projectChanged: () => { changeProject(); }, refreshNoteImages };
 })();
