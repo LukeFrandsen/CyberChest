@@ -1,21 +1,27 @@
 # CyberChest
 
 A local cybersecurity workspace with a persistent terminal, read-only file browser,
-Nmap scanner, packet capture viewer, projects, and Markdown journal.
+Nmap scanner, packet capture viewer, projects, Markdown journal and a local AI assistant with approved agent tools.
 
-## Download CyberChest 1.2.0
+## Download CyberChest 1.4.0 (Apple Silicon preview)
 
-[Download the macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.2.0/CyberChest-1.2.0-arm64.dmg)
+[Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.4.0/CyberChest-1.4.0-arm64.dmg)
 
-[Release notes and checksums](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.2.0)
+[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.4.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/runs/52804965752)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
-from Applications. Projects and notes are stored separately from the app.
+from Applications. Projects, notes, chats and separately downloaded Ollama model
+weights are retained. New users can run the bundled one-command setup below.
 
-This is an unsigned, unnotarized Apple Silicon build. Install Nmap and Wireshark/TShark
-separately as described below. See [changes](CHANGELOG.md) and the
-[verification report](https://github.com/LukeFrandsen/CyberChest/blob/main/VERIFICATION.md).
+The 1.4.0 preview has a verified ad-hoc code signature and passed a packaged AI
+desktop smoke test, but is not Developer ID signed or Apple-notarized. Gatekeeper
+may ask you to approve this specific trusted, verified application in Privacy &
+Security. Do not disable Gatekeeper or override a damaged-app warning.
+
+Previous stable release: [1.2.0](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.2.0).
+Do not use the superseded 1.3.0 preview, which had an invalid app signature.
+See [changes](CHANGELOG.md) and the [verification report](VERIFICATION.md).
 
 ## Supported release
 
@@ -263,8 +269,7 @@ text-only aggregate, not a bundled evidence archive; retain the project folder.
 The Apple Silicon 1.4.0 preview DMG is built by GitHub Actions when the version
 tag is pushed. When that build passes, the DMG and SHA-256 checksum are attached
 to the [1.4.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.4.0).
-The 1.2.0 link above remains the stable download while independent installation
-and local installation verification of 1.4.0 is pending. This update does not embed
+The 1.4.0 release passed packaged desktop testing on the hosted runner and installer signature checks; installation on a separate end-user Mac remains to be verified. This update does not embed
 the AI weights in the DMG; Ollama is the local runtime and the setup script
 downloads weights on the user's machine.
 

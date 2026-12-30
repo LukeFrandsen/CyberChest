@@ -1,3 +1,40 @@
+# CyberChest 1.4.0 — agent and release verification
+
+December 30, 2026 · Version tag `v1.4.0` (commit `7ab9019`).
+
+- Local `npm test`: **34 passed, 0 failed, 0 skipped** on Apple Silicon,
+  including real Nmap loopback scan, real TShark capture import/export and
+  real macOS version diagnostic. Agent tests cover invalid modes, exact schema,
+  single-use approval, project reset, approval/denial logging, traversal,
+  symlink/hard-link and sensitive-name rejection, bounded NVD response and
+  curated docs. NVD request tests mock the public response; live in-app internet
+  behavior depends on user connectivity and API availability.
+- The installed local Qwen 4B model produced valid diagnostic and CVE request
+  JSON (ordinary JSON fence); parser support for that form was added and tested.
+  A subsequent long model request timed out on the 8 GB development machine.
+  Manual tool shortcuts provide a deterministic fallback without the model.
+- Local GUI test could not connect to Electron inside the restricted execution
+  environment; the alternate macOS hosted runner successfully executed the
+  packaged AI GUI regression (isolated disposable profile, mocked local model
+  and approval dialog, real macOS diagnostic), including screenshot/journal
+  persistence, agent modes, approval, result review and activity log.
+- [GitHub Actions run 52804965752](https://github.com/LukeFrandsen/CyberChest/actions/runs/52804965752)
+  passed dependency install, automated tests, Apple Silicon build, packaged
+  desktop smoke, `codesign --verify --deep --strict` against app and mounted DMG,
+  `hdiutil verify`, executable bundled setup check, and release publication.
+- [Published preview](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.4.0)
+  is not a draft; DMG size 130,358,517 bytes. Published SHA-256 matches the
+  separate checksum asset:
+  `7fb5671d36ae2971f6c62142595a85aafbd7654f1a40d1e5570cc7e03a46b574`.
+- Build is ad-hoc signed and not Apple-notarized. Gatekeeper may require
+  per-app approval, as in 1.3.1. Independent installation on an end-user Mac
+  and actual live web API response within the packaged app are not yet verified.
+  No redesign was applied to the product beyond necessary agent controls.
+
+The reports below are historical evidence.
+
+---
+
 # CyberChest 1.2.0 — project report and deletion verification
 
 Verified December 9, 2026 on macOS Apple Silicon.
