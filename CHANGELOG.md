@@ -63,3 +63,11 @@
 - Added project-local Markdown image attachments, inline evidence previews,
   image-aware journal export, and AI-to-journal workflow.
 - Added one-command macOS dependency/model setup and in-app manual setup guide.
+
+
+## 1.3.1 (preview)
+
+- Fixed invalid stale macOS app signatures by explicitly ad-hoc signing the
+  packaged application and adding nested signature checks before release.
+- Verify the distributed app again from the mounted DMG; no app data or AI
+  features changed. The preview remains unnotarized.

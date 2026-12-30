@@ -43,16 +43,25 @@ jobs:
       - run: npm test
       - name: Build Apple Silicon DMG
         run: npm run dist -- --mac --arm64 --publish never
-      - name: Verify bundled setup script and disk image
+      - name: Verify code signature, bundled setup script and disk image
         run: |
           set -euo pipefail
           app="dist/mac-arm64/CyberChest.app"
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$RELEASE_VERSION"
+          codesign --verify --deep --strict --verbose=2 "$app"
           test -x "$app/Contents/Resources/setup-macos.sh"
           bash -n "$app/Contents/Resources/setup-macos.sh"
           dmg="dist/CyberChest-$RELEASE_VERSION-arm64.dmg"
           test -s "$dmg"
           hdiutil verify "$dmg"
+          mountpoint="$(mktemp -d "$RUNNER_TEMP/cyberchest-dmg.XXXXXX")"
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mountpoint"
+          trap 'hdiutil detach "$mountpoint"' EXIT
+          codesign --verify --deep --strict --verbose=2 "$mountpoint/CyberChest.app"
+          test -x "$mountpoint/CyberChest.app/Contents/Resources/setup-macos.sh"
+          hdiutil detach "$mountpoint"
+          trap - EXIT
+          rmdir "$mountpoint"
           (cd dist && shasum -a 256 "CyberChest-$RELEASE_VERSION-arm64.dmg" > "CyberChest-$RELEASE_VERSION-arm64.dmg.sha256")
       - name: Publish preview release with DMG and checksum
         env:
@@ -60,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          Apple Silicon macOS preview build. The application is unsigned and not notarized. Automated tests and disk image checks run before publishing; independent installation and full graphical verification are still required.
+          Apple Silicon macOS preview build. The application is ad-hoc signed for integrity, not signed with an Apple Developer ID certificate and not notarized. The build checks nested signatures on the packaged application and inside the mounted DMG before publishing. macOS may still require an explicit Privacy & Security approval from users who trust and verify this preview. Do not disable Gatekeeper. Independent installation and full graphical verification remain pending. The 1.3.1 build corrects the invalid signature in the 1.3.0 DMG.
 
           Install the DMG, then run the following in Terminal to configure Nmap, TShark, capture permissions, Ollama, and the local Qwen 4B model:
 

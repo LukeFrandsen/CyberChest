@@ -155,7 +155,7 @@ permanently erase them or free their disk space until you empty Trash. To recove
 move the project folder from Trash back to the projects location shown in the
 app, then restart CyberChest.
 
-## CyberChest 1.3.0 preview
+## CyberChest 1.3.1 preview
 
 ### One-command macOS setup
 
@@ -212,11 +212,11 @@ text-only aggregate, not a bundled evidence archive; retain the project folder.
 
 ### Release status
 
-The Apple Silicon 1.3.0 preview DMG is built by GitHub Actions when the version
+The Apple Silicon 1.3.1 preview DMG is built by GitHub Actions when the version
 tag is pushed. When that build passes, the DMG and SHA-256 checksum are attached
-to the [1.3.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.3.0).
+to the [1.3.1 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.3.1).
 The 1.2.0 link above remains the stable download while independent installation
-and full graphical verification of 1.3.0 are pending. This update does not embed
+and full graphical verification of 1.3.1 are pending. This update does not embed
 the AI weights in the DMG; Ollama is the local runtime and the setup script
 downloads weights on the user's machine.
 
@@ -224,3 +224,19 @@ To verify the new desktop workflow using an isolated Electron profile and mocked
 Ollama response, run `npm run test:desktop:ai` in a graphical session. The unit
 suite exercises local API inputs, project history isolation, image storage and
 export; this desktop test checks paste, preview, send-to-AI and journal saving.
+
+### 1.3.1 macOS packaging correction
+
+The 1.3.0 preview DMG contained an invalid stale app signature. Do not install
+that preview. In 1.3.1, electron-builder explicitly ad-hoc signs the app and nested
+code and the release workflow verifies the signature in the built app and again
+inside the mounted DMG before publication. The preview is still not Developer ID
+signed or Apple-notarized, so Gatekeeper may require an explicit per-app
+Privacy & Security approval for a trusted, verified download. Never disable
+Gatekeeper globally. If macOS still says the app is damaged, stop and report it
+rather than overriding that warning. Fully trusted distribution requires the
+developer's Apple signing certificate and notarization credentials.
+
+For local development, run `npm start` from the source repository or
+`npm run dist -- --mac --arm64 --publish never` to build an ad-hoc signed DMG on
+your own Mac.

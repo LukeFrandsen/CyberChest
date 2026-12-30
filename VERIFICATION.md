@@ -202,3 +202,13 @@ assumed by this report.
   actual desktop window and the full setup script on a fresh Mac remain pending.
 - The GitHub workflow creates a prerelease after successful builds and DMG checks;
   it does not replace the stable release automatically.
+
+
+## CyberChest 1.3.1 packaging correction
+
+Both independently downloaded 1.3.0 DMGs matched the published SHA-256 checksum;
+however, `codesign --verify --deep --strict` failed on the installed app and on
+the mounted DMG (stale signature). Disk image verification alone did not test
+the app signature. The 1.3.1 macOS workflow requires both signatures to verify
+before publishing. Ad-hoc signing checks integrity, not developer identity or
+Apple notarization. Actual installation and GUI verification remain pending.
