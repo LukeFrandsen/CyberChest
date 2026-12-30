@@ -2,7 +2,13 @@ name: Build macOS prerelease
 on:
   push:
     tags:
-      - 'v[0-9]*'
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag to build (for example v1.3.0)'
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -13,10 +19,15 @@ jobs:
       contents: write
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: Validate release tag
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '22'
@@ -26,7 +37,7 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           version="$(node -p 'require("./package.json").version')"
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$RELEASE_TAG" = "v$version"
           echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm test
@@ -59,7 +70,7 @@ jobs:
 
           The model runs locally and may make mistakes. Review screenshots and tool output before explicitly sharing them, and only test authorized systems. Existing project files are retained. See the README and CHANGELOG for details.
           NOTES
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" \
             "dist/CyberChest-$RELEASE_VERSION-arm64.dmg" \
             "dist/CyberChest-$RELEASE_VERSION-arm64.dmg.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
