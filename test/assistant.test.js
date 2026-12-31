@@ -84,3 +84,10 @@ test('unsafe Homebrew advice is suppressed before streaming and repeated prose i
   const guidance=ai.evidenceCheck(user('zsh: command not found: example'),{});
   assert.match(guidance,/does not indicate/);
 });
+test('journal requests omit unrelated tool details and keep the actual save control',()=>{
+  const context={activeTab:'notes',memory:{goal:'Document a setting'}};
+  const prompt=ai.contextPrompt(context,'What should I write in the Journal?');
+  assert.match(prompt,/Save note/);
+  assert.doesNotMatch(prompt,/Nmap tab|Wireshark tab/);
+  assert.match(ai.contextPrompt(context,'What tools are installed?'),/Wireshark tab/);
+});
