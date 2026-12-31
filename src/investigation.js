@@ -57,7 +57,7 @@
     return preferences({...v,goal:'',environment:'',notes:'',constraints:'',attempts:'',next:'',status:''});
   }
   // Only remember direct first-person feedback, never pasted tool output or model guesses.
-  function learn(v,text){
+  function learn(v,text,previous=''){
     const m=preferences(v);
     if(!m.remember || text.length>450 || /[\n`]|password|secret|token|key\s*[:=]|https?:|@/i.test(text))return m;
     for(const sentence of text.split(/[.!?]+/).map(x=>x.trim()).filter(Boolean)){
@@ -66,7 +66,9 @@
       const attempt=/\b(tried|already|failed|didn['’]?t work|did not work|still fails|worked|resolved|fixed|instead|correction|actually)\b/i.test(sentence);
       if(!constraint&&!attempt)continue;
       const key=constraint?'constraints':'attempts';
-      const entry=sentence.slice(0,180);
+      const ambiguous=/\b(?:do that|access it|that option|try that|tried that|already did that)\b/i.test(sentence);
+      const unavailable=ambiguous&&/\b(?:open|use|check|access|go to|visit|log in)\b.{0,70}\b(?:router|mesh app|client list|dashboard)\b/i.test(previous);
+      const entry=(unavailable?'Router step — ':'')+sentence.slice(0,180);
       const rows=m[key].split('\n').filter(Boolean);
       if(!rows.some(row=>row.toLowerCase()===entry.toLowerCase())){
         const updated=[...rows,entry].join('\n');

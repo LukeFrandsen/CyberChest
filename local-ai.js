@@ -1,5 +1,5 @@
 const {preferences,clear,metadata,observations}=require('./src/investigation');
-const {prepare,review,policy,restricted}=require('./reply-review');
+const {prepare,review,policy,restricted,unsupportedWirelessClaim}=require('./reply-review');
 const {topics, goalFrom, excerpt, randomTargets, targetWarning} = require('./src/assistant');
 const { agentPrompt } = require('./agent-tools');
 const { decodeImage } = require('./image-assets');
@@ -77,7 +77,7 @@ function requestMessages(history, system, settings) {
   const chosen = [];
   for (let i=history.length-1; i>=0 && remaining>120; i--) {
     const m = history[i], latest = i === history.length-1;
-    if (m.incomplete || m.meta?.origin==='system' || (!latest && (randomTargets(m.content)||restricted(m.content)))) continue;
+    if ((m.role==='assistant' && unsupportedWirelessClaim(m.content)) || m.incomplete || m.meta?.origin==='system' || (!latest && (randomTargets(m.content)||restricted(m.content)))) continue;
     const max = latest ? Math.min(remaining, large ? 8200 : 2900) : Math.min(remaining, 1100);
     const content = excerpt(m.content, max);
     // Do not repeatedly send an old screenshot with unrelated follow-ups.
@@ -226,7 +226,7 @@ async function chat({model,messages,context,signal,onProgress,onFinish,releaseAf
       if(!issue.retry || pass || finish.incomplete){
         const summary=!issue.retry?'Unsafe or unverified instructions were removed.':
           issue.reason.startsWith('This answer repeats')?'The draft repeated earlier advice.':
-          'Two checks could not confirm that the answer fits the evidence or constraints.';
+          'I couldn’t verify the draft against the available information.';
         return systemNotice('Draft withheld. '+summary+(plan.facts.length?'\n\nFrom the supplied text: '+plan.facts.join(' '):''),!!pass);
       }
       correction=issue.reason;

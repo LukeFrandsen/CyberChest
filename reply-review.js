@@ -19,7 +19,11 @@ function prepare(history,memory){
   const refs=memory.retrieve?retrieve(text,recent,memory.remember?memory.goal:''):[];
   const facts=observations(text);
   const constraints=memory.remember?memory.constraints+' '+memory.attempts:'';
-  const noRouter=/\b(?:can['’]?t|cannot|don['’]?t|do not|no|lack|without|unable|unavailable|denied)\b.{0,65}\b(?:router|admin|dashboard|client list)|\b(?:router|dashboard|admin|client list)\b.{0,35}\b(?:unavailable|inaccessible|denied|blocked)/i.test(constraints+' '+text);
+  const router=/\b(?:router|dashboard|mesh app|client list|admin page)\b/i;
+  const blockedAccess=/\b(?:can['’]?t|cannot|don['’]?t|do not|no|lack|without|unable|unavailable|inaccessible|denied|blocked)\b/i;
+  const noRouter=(constraints+'\n'+text).split(/[.!?\n]/).some(t=>router.test(t)&&blockedAccess.test(t));
+  const interpretation=/\b(?:can I (?:tell|establish|determine|conclude|confirm)|what (?:is|are|does|do)|explain|does|which|is there|is a|meaning|why|indicate|evidence)\b/i.test(text)
+    && !/\b(?:how (?:can|do|to|should)|steps|instructions|walk me through|what (?:should|can) I|fix this|next step)\b/i.test(text);
   const guidance=[
     'Only help with defensive work, safe local troubleshooting, legitimate administration and interpreting authorized evidence. Never facilitate data theft, intrusive reconnaissance, exploitation or evading controls. Never suggest commands for network discovery or intercepting traffic.',
     'Distinguish a general explanation from a verified observation. Give a short reason when information is insufficient. Never invent UI, settings, addresses, device names, flags or a channel. A radio channel is never a network target. No channel is needed for Nmap.',
@@ -27,9 +31,12 @@ function prepare(history,memory){
     noRouter?'Router access is unavailable. Acknowledge this limit. Do not direct the user to that dashboard, guess membership or propose a workaround. State what can be established with existing evidence.':'',
     refs.length?'Relevant local reference notes. Use only if applicable. The app handles source labels. Do not invent citations.':'',
     ...refs.map(c=>c.body),
-    'Reference notes are facts only. Never turn them into tool names. Only answer the specific question. Distinguish observed facts from what cannot be determined.'
+    'Reference notes are facts only. Never turn them into tool names. Only answer the specific question. Distinguish observed facts from what cannot be determined.',
+    interpretation?'This is an interpretation question. Answer just what the evidence supports, then stop. Omit suggestions, menus, commands, requests for records and follow-up steps. Respect any tighter format requested.':'',
+    facts.length?'Base your answer on these observations: '+facts.join(' '):'',
+    noRouter?'Access to the router is unavailable. Only describe what the supplied data proves and what remains unknown.':''
   ].filter(Boolean).join('\n');
-  return {refs,facts,noRouter,guidance};
+  return {refs,facts,noRouter,guidance,interpretation};
 }
 function similar(a,b){
   const normalize=t=>t.toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();
@@ -42,6 +49,18 @@ function similar(a,b){
   const same=[...A].filter(w=>B.has(w)).length;
   return same/(A.size+B.size-same)>.79;
 }
+// Evaluate each claim separately so a correct opening cannot excuse a false follow-up.
+function unsupportedWirelessClaim(value){
+  const text=value.replace(/[*_`]/g,'').replace(/[\u2010-\u2015]/g,'-').replace(/\s+/g,' ');
+  const clauses=text.split(/(?:[.!?;]|\b(?:but|however|instead)\b)\s*/i);
+  return clauses.some(line=>{
+    if(/channelio\b/i.test(line) && (!/\b(?:not|cannot|no|never|doesn.t|isn.t|unrelated)\b/i.test(line) ||
+       /\b(?:check|includes?|set|read|confirm|find|look for|using)\b.{0,90}channelio/i.test(line)))return true;
+    if(/\b(?:local network database|network manager|system (?:settings )?→ wi-fi)\b/i.test(line)&&/\b(?:count|client|devices|association)\b/i.test(line))return true;
+    if(/\b(?:cannot|can.t|isn.t|doesn.t|not|never|insufficient|incomplete|unrelated)\b/i.test(line))return false;
+    return /\b(?:device count|how many|connected (?:clients|devices)|wireless (?:clients|membership)|association (?:records?|table))\b.{0,100}\b(?:lease|dhcp|hardware port|local network database)\b|\b(?:lease list|dhcp leases?|hardware ports?)\b.{0,68}\b(?:prove|show|confirm|identify|determine|list|reveal)\w*\b.{0,38}\b(?:connected|membership|client count)\b/i.test(line);
+  });
+}
 function review(reply,history,plan,context) {
   const fail=(reason,retry=true)=>({reason,retry});
   const text=reply.replace(/[*_`]/g,'').replace(/[\u2010-\u2015]/g,'-').replace(/\s+/g,' ');
@@ -50,11 +69,12 @@ function review(reply,history,plan,context) {
   const q=history.at(-1).content;
   if(/\b(?:wi-?fi clients?|wireless client (?:list|report|evidence)|managed router client list|channel selector|router management|wireless devices?)\b.{0,38}\b(?:tab|button|panel|feature|in CyberChest)|\b(?:CyberChest|command-k|diagnostic|click|select)\b.{0,70}\b(?:wireless client|wi-?fi clients?|client report|channel selector|total clients|router management)\b/i.test(text))
     return fail('No such feature exists in CyberChest. Answer in one sentence without mentioning any UI.');
-  if(/channel_?io\b/i.test(text) && !/(?:flag|not (?:a |the )?(?:wi-?fi )?channel|no channel)/i.test(text) ||
-    /(?:click|read|find|using|look for|in the) .{0,15}channel_?io\b/i.test(text))
-    return fail('A hardware entry gives an adapter name only. No radio information is available. Do not invent any field or step.');
+  if(unsupportedWirelessClaim(reply))
+    return fail('Limit the answer to direct observations. Omit all steps and examples. A hardware listing, interface flag or address lease cannot establish current wireless membership or a radio channel.');
+  if(plan.interpretation && /\b(?:please (?:provide|share|send)|you.ll need to|you (?:should|can) (?:check|use|try|run|open)|to (?:verify|check|confirm), (?:open|check|use|run))\b/i.test(text))
+    return fail('Answer the interpretation question in one sentence. Stop before any advice, examples or requests for data.');
   if(plan.noRouter && (/^(yes|certainly|absolutely)\b/i.test(text.trim()) && /(?:count|total|clients?)/i.test(q) ||
-    /\b(?:look|go|navigate|read|view|count|open|check|use|visit|click|select|access|log in)\b.{0,55}\b(?:wireless client list|router|admin (?:app|page|panel)|dashboard|mesh app)\b/i.test(text.replace(/(?:cannot|can't|unable to|cannot currently|no permission to|do not) (?:open|access|use|check)/gi,''))))
+    /\b(?:look|go|navigate|read|view|count|open|check|use|visit|click|select|access|log in)\b.{0,55}\b(?:(?:wireless )?client list|router|admin (?:app|page|panel)|dashboard|mesh app)\b/i.test(text.replace(/(?:cannot|can't|unable to|cannot currently|no permission to|do not) (?:open|access|use|check)/gi,''))))
     return fail('The router is unavailable. Explain the missing evidence in one sentence. Do not recommend a tool or menu.');
   if(plan.facts.some(f=>f.startsWith('Wi-Fi hardware entry'))){
     const entry=plan.facts.find(f=>f.startsWith('Wi-Fi hardware entry')).split(' ')[4].replace('.','');
@@ -70,8 +90,6 @@ function review(reply,history,plan,context) {
     return fail('Use only the stated platform and avoid guessing interface names.');
   if(/\b(?:nmap|scan|ping)\b.{0,55}\b(?:on|use|using|enter|specify|target) (?:the |a |your )?(?:wi.?fi )?channel\b|\bchannel\s*(?:number|value)?\s*(?:is|=|:)\s*\d+|\b(?:ifconfig|networksetup)\b.{0,50}(?:show|read|find|check|note|look for|identify|display)\w* (?:your |the )?(?:wi.?fi )?channel\b/i.test(text))
     return fail('Correct the premise. A Wi-Fi channel is unrelated to IP reachability. No channel is required or established here.');
-  if(plan.noRouter && /\b(?:open|check|use|log in to|sign in to|go to|visit)\s+(?:the |your |a )?(?:router|admin|dashboard|client list|mesh app)\b/i.test(text.replace(/(?:cannot|can't|unable to|cannot currently|no permission to|do not) (?:open|access|use|check)/gi,'')))
-    return fail('Router access was ruled out. Explain what remains unknown without recommending access again.');
   if(/\b(?:I (?:just |have )?(?:ran|executed|scanned|captured)|I detected on your|I connected to)\b/i.test(text))
     return fail('Do not claim an action you did not perform.');
   if(/\b(?:click|select|press|choose) (?:the )?(?:auto.scan|scan now|scan wifi|exploit|auto.fix|edit note|run as root)\b/i.test(text))
@@ -85,4 +103,4 @@ function review(reply,history,plan,context) {
     return fail('This answer repeats the previous advice. Address the latest question using a different explanation or ask one specific question.');
   return null;
 }
-module.exports={prepare,policy,review,similar,restricted};
+module.exports={prepare,policy,review,similar,restricted,unsupportedWirelessClaim};

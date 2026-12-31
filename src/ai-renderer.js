@@ -425,7 +425,8 @@
     if (content.length > 40000) { mark('Select a shorter excerpt (up to 40,000 characters).'); return; }
     if(memory.remember&&!history.length&&!memory.goal) memory.goal=CCReply.goalFrom(content);
     const before=memory;
-    memory=investigation.learn(memory,content);
+    const prior=history.at(-1);
+    memory=investigation.learn(memory,content,prior?.role==='assistant' && !prior.incomplete && prior.meta?.origin!=='system'?prior.content:'');
     const noted=before.constraints!==memory.constraints||before.attempts!==memory.attempts;
     syncMemory();
     stream={id:crypto.randomUUID(),stopped:false};
@@ -545,7 +546,8 @@
     if (!currentNote || !noteProjectId || noteProjectId !== chatProject) { mark('Open a journal note in this project first, then return here.'); return; }
     const id = noteProjectId, name = currentNote, response = history[index], prior = history[index - 1], field = el('note-content');
     if (!response) return;
-    let body = '\n\n## AI analysis (verify independently)\n\n'+(response.incomplete?'**Partial reply**\n\n':'');
+    const title=response.meta?.origin==='system'?'CyberChest system notice':'AI analysis (verify independently)';
+    let body = '\n\n## '+title+'\n\n'+(response.incomplete?'**Partial reply**\n\n':'');
     try {
       for (const data of prior?.images || []) {
         const result = await api.saveNoteImage({ projectId: id, data });

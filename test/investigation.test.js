@@ -81,3 +81,23 @@ test('last question and conflicting evidence take priority over guesses',async()
   assert.match(result.text,/No radio/);
   assert.match(mock.calls[0].messages.at(-1).content,/flag/);
 });
+test('a correct opening does not excuse misleading advice later in a draft or legacy reply',async()=>{
+  const h=[user('What does this show?')], plan=prepare(h,inv.preferences());
+  for(const claim of [
+    'No. Device count comes from a DHCP lease list.',
+    'No channel is listed. Check if the entry includes a CHANNEL_IO flag.',
+    'Check the connected devices count in System → Wi-Fi.',
+    'A channel is a radio frequency. Association records in your local network database show the device count.'
+  ]){
+    assert.ok(review(claim,h,plan,{}),claim);
+    assert.equal(ai.requestMessages([answer(claim),...h],'sys',{}).length,2);
+  }
+  assert.equal(review('CHANNEL_IO is a flag, not a channel number. DHCP leases cannot prove wireless membership.',h,plan,{}),null);
+});
+test('short corrections can refer to the preceding router step without saving the reply',()=>{
+  const memory=inv.learn({},'I cannot do that.','Check your router dashboard. Secret value.');
+  assert.match(memory.constraints,/Router step/);
+  assert.doesNotMatch(memory.constraints,/Secret/);
+  assert.equal(prepare([user('What does this mean?')],memory).noRouter,true);
+  assert.equal(prepare([user('I have no administrator rights on this Mac.')],inv.preferences()).noRouter,false);
+});
