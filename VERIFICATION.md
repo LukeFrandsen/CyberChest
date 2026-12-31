@@ -1,3 +1,15 @@
+# CyberChest 1.6.0 — Guided investigations
+
+December 30, 2026 · Version tag `v1.6.0` (commit `0d9a077`).
+
+- All 45 local tests passed on Apple Silicon. Coverage includes old chat migration, retained goals, project isolation, bounded excerpts, split UTF-8 streams, interrupted answers, agent approval, packet summaries and local diagnostic guidance.
+- The [desktop preview](https://github.com/LukeFrandsen/CyberChest/actions/runs/52873315391) verified eight dialog close controls, empty form cancellation, Escape in search, native menu roles, real copy and paste in the composer, and terminal selection copy. The harness intercepts menu presentation and invokes clipboard operations on the window. It checks streaming, formatted tables, code highlighting, inert HTML, screenshot handling, journal persistence and layout bounds at three sizes.
+- During development we tried synthetic questions on an 8 GB Apple Silicon machine with the installed Qwen 3.5 4B model. Both 4K and 8K context ran, but neither ensured factual answers. In one trial Ollama reported 3.9 GB for the 8K model. Use the 4K setting under Goal if memory is tight.
+- We saw incorrect advice about wireless device counts and elevated Homebrew commands. Local checks now cover those particular inputs. In a separate Journal test after narrowing tool descriptions the local response used the correct Save note label. This small sample does not establish general accuracy. Review model suggestions before relying on them.
+- The [Apple Silicon workflow](https://github.com/LukeFrandsen/CyberChest/actions/runs/52873650164) passed automated tests and the packaged desktop checks with disposable data, simulated Ollama responses and a real macOS version diagnostic. It checked the setup script and app version, verified the disk image, and verified nested signatures on the original app and its mounted copy.
+- The public [DMG download](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.6.0/CyberChest-1.6.0-arm64.dmg) matched both the checksum file and GitHub asset digest. SHA-256 `95028df85d2332efe2ec794fe22d6698c00dc4b95d10d24c9a36ffedcc781a84`.
+- This preview is ad-hoc signed. It lacks Developer ID signing and Apple notarization. Installation on a separate end-user Mac remains unverified.
+
 # CyberChest 1.5.0 — Graphite Workbench
 
 December 30, 2026 · Version tag `v1.5.0` (commit `e0f8562`).

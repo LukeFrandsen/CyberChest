@@ -7,7 +7,7 @@ Nmap scanner, packet capture viewer, projects, Markdown journal and a local AI a
 
 [Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.6.0/CyberChest-1.6.0-arm64.dmg)
 
-[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.6.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/workflows/macos-release.yml)
+[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.6.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/runs/52873650164)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
@@ -190,6 +190,10 @@ projects or remove existing models. Source development additionally requires
 Node.js 22+, `npm ci` and `npm start`.
 
 ### AI Assistant
+
+![AI Assistant showing the investigation goal, a formatted table and numbered steps in a disposable project](docs/assistant-1.6.png)
+
+*Desktop test using a simulated local model response.*
 
 Select a project (optional), open AI Assistant, click Refresh, and choose a local
 model. The selected project has a separate saved chat; without a project a private
