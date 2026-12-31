@@ -230,6 +230,13 @@
     history.forEach((message, index) => {
       const section = element('article', 'ai-message ' + message.role);
       section.append(element('strong', 'ai-message-role', message.role === 'user' ? 'You' : 'CyberChest AI'));
+      // Leave old files untouched. Do not offer Copy or Save on an unsafe
+      // historical suggestion, even when opening a chat made before this fix.
+      if(message.role==='assistant' && CCReply.randomTargets(message.content)){
+        section.append(element('p','reply-warning',CCReply.targetWarning));
+        container.append(section);
+        return;
+      }
       for (const img of message.images || []) section.append(imageTile(img, 'Chat screenshot'));
       if(message.role==='user'){
         section.append(element('div','ai-text',message.content));

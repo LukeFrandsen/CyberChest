@@ -21,6 +21,10 @@ function parseCommand(command) {
   if (sudo) tokens.shift();
   if (tokens.shift() !== 'nmap') throw new Error('Start the command with nmap or sudo nmap.');
   if (!tokens.length) throw new Error('Add Nmap options or a target.');
+  // Apply before either execution path, including placement in Terminal.
+  if (tokens.some(token => token.startsWith('-iR'))) {
+    throw new Error('Random targets are blocked because they can contact systems outside your authorized network.');
+  }
   const shellQuote = (value) => "'" + value.replace(/'/g, "'\\''") + "'";
   return { args: tokens, sudo, terminalCommand: (sudo ? 'sudo ' : '') + 'nmap ' + tokens.map(shellQuote).join(' ') };
 }

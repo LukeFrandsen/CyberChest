@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 — Wi-Fi guidance and command safety
+
+- Answer common wireless client questions from the first message. Explain where to find the online wireless client list in a router or mesh app.
+- Distinguish the Mac's Wi-Fi adapter from other connected devices. Resolve short follow-ups using the latest question, previous reply and pinned goal.
+- Suppress random-target suggestions before displaying a generated command. Replace affected replies in older chat views with a warning and exclude them from model history. Existing journal entries and chat files are left intact.
+- Reject random target arguments in the Nmap tab before starting a process or passing text to Terminal. The independent terminal remains a user-controlled shell.
+
 ## 1.6.0 — Guided investigations
 
 - Keep an editable goal, confirmed findings, next step and status with each local chat. Show recent topic excerpts and keep both ends of long evidence.

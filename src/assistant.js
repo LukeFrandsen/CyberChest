@@ -1,5 +1,10 @@
 // Shared, deterministic summaries. None of these functions run a tool.
 (function (root) {
+  const targetWarning='Warning — CyberChest blocked a suggestion that could contact random systems outside your network. Do not run the earlier command. For Wi-Fi membership use the router’s current wireless client list.';
+  function randomTargets(value) {
+    // Check quoted arguments and the attached-number spelling too.
+    return /(?:^|[^\w-])-iR(?=\d|\b)/.test(value.replace(/['"\\]/g,''));
+  }
   function topics(messages, goal) {
     const lines = messages.filter(m=>m.role==='user').map(m=>m.content.split('\n',1)[0].trim().slice(0,100))
       .filter(t=>t && t!==goal && !t.startsWith('$ '));
@@ -102,7 +107,7 @@
       target.append(block);
     } catch { const plain=add(target,'div',text); plain.className='ai-text'; }
   }
-  const api={topics,goalFrom,excerpt,scanSummary,savedSummary,packetSummary,issue,render};
+  const api={randomTargets,targetWarning,topics,goalFrom,excerpt,scanSummary,savedSummary,packetSummary,issue,render};
   if(typeof module!=='undefined')module.exports=api;
   else root.CCReply=api;
 })(globalThis);

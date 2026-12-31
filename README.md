@@ -221,6 +221,14 @@ wrong. Only test authorized targets.
 - CyberChest has local guidance for common missing-command errors and for questions that confuse host reachability with Wi-Fi membership. These checks are narrow. They cannot verify every model claim or determine whether a command is appropriate. No additional privileges are granted.
 - Right-click selected text to copy it. Editable areas offer the system editing menu. Review clipboard contents before pasting in Terminal, where a newline may run a command. Use **×** or **Escape** to close an app dialog before submitting.
 
+### Wi-Fi questions in 1.6.1
+
+Ask **Which devices are connected to my Wi-Fi?** to get directions to the current client list for a router you manage. A reachability report cannot prove that a device is a wireless client. If the menu labels differ, share the router brand and visible menu names only.
+
+Ask **Which interface is Wi-Fi on my Mac?** for a separate read-only check. In Terminal, `/usr/sbin/networksetup -listallhardwareports` lists hardware ports. Read **Device** immediately below **Hardware Port: Wi-Fi**. Being listed does not prove the adapter is connected. Keep the rest of the output private.
+
+The Nmap tab rejects random targets. Chat hides previously generated suggestions with the random-target option. Review any material copied out of the app separately. These checks do not control commands you type or paste directly into Terminal.
+
 ### Optional AI agent (introduced in 1.4.0)
 
 The AI tab defaults to **Assistant** (chat and screenshots only). Switch to

@@ -1,3 +1,10 @@
+# CyberChest 1.6.1 — local Apple Silicon build
+
+- 50 tests passed, including five new tests for wireless client questions, follow-ups, scope, argument validation and streamed responses. The existing Nmap fixture used only the loopback address.
+- The packaged Electron runtime loaded the app archive and successfully handled an opening question and an adapter follow-up with the installed local model selected. Both answers came from CyberChest's local guidance. The random-target parser check rejected the input before execution.
+- After unpacking the local ZIP, deep and strict signature verification passed. The executable setup script and app version were checked. This build uses an ad-hoc signature and has no Apple notarization.
+- The local environment lacked disk image services and the desktop harness could not connect to Electron's graphical window. The full GUI workflow and a fresh installation remain unverified.
+
 # CyberChest 1.6.0 — Guided investigations
 
 December 30, 2026 · Version tag `v1.6.0` (commit `0d9a077`).
