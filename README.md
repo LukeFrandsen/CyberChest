@@ -3,18 +3,18 @@
 A local cybersecurity workspace with a persistent terminal, read-only file browser,
 Nmap scanner, packet capture viewer, projects, Markdown journal and a local AI assistant with approved agent tools.
 
-## Download CyberChest 1.5.0 (Apple Silicon preview)
+## Download CyberChest 1.6.0 (Apple Silicon preview)
 
-[Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.5.0/CyberChest-1.5.0-arm64.dmg)
+[Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.6.0/CyberChest-1.6.0-arm64.dmg)
 
-[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.5.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/runs/52814741193)
+[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.6.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/workflows/macos-release.yml)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
 from Applications. Projects, notes, chats and separately downloaded Ollama model
 weights are retained. New users can run the bundled one-command setup below.
 
-The 1.5.0 preview has a verified ad-hoc code signature and passed a packaged AI
+The 1.6.0 preview has a verified ad-hoc code signature and passed a packaged AI
 desktop smoke test, but is not Developer ID signed or Apple-notarized. Gatekeeper
 may ask you to approve this specific trusted, verified application in Privacy &
 Security. Do not disable Gatekeeper or override a damaged-app warning.
@@ -170,7 +170,7 @@ permanently erase them or free their disk space until you empty Trash. To recove
 move the project folder from Trash back to the projects location shown in the
 app, then restart CyberChest.
 
-## CyberChest 1.5.0 preview
+## CyberChest 1.6.0 preview
 
 ### One-command macOS setup
 
@@ -208,8 +208,14 @@ wrong. Only test authorized targets.
   excerpt. These populate a draft; review it and explicitly send.
 - Copy code, stop a response, and save a reply (and its preceding screenshot) to an
   open journal note in the same project. Save the note after reviewing.
-- The first run may be slow on 8 GB Macs; the assistant limits context to 4096
-  tokens and uses only recent conversation text and the most recent attached image.
+- **Goal** opens the investigation panel. Correct the suggested opening topic, pin facts, record what is missing and set the status. These fields stay with the project chat. The automatic summary shows excerpts of up to four distinct recent questions. It does not establish facts.
+- **Guided** is the default for plain-language findings and one next step. Use **Quick** for a short answer or **Technical** for depth. Click a Technical details or Glossary section to expand it when provided. The model can still deviate from these instructions.
+- The default context is 8,192 tokens with a maximum of 2,048 reply tokens. On a memory-constrained Mac, choose **Goal → Context → 4K** for shorter requests and replies. Quick uses up to 512 reply tokens. Replies stream a line at a time, then display formatted headings, tables, lists and code. Links and model HTML are inert.
+- Chat retains up to 30 messages subject to an attachment size budget. Long inputs use the beginning and end with an omission marker. Only a screenshot attached to the current request is sent. An interrupted answer is labeled and excluded from model history and agent proposals.
+- A short opening question can become your initial goal. **New chat** clears the investigation and messages but keeps the style and context preference. Version 1.6 reads 1.5 history and updates its file format on save. Back up the project before upgrading if you plan to return to 1.5.
+- **Journal → Review selection** and **Project sidebar → Scans → Review in AI** stage text for review. A completed report can include counts from its structured data. Saved reports use a recognized footer if available. Packet summaries count only displayed rows. Terminal selections include only highlighted text. Verify the draft and remove sensitive details before sending.
+- CyberChest has local guidance for common missing-command errors and for questions that confuse host reachability with Wi-Fi membership. These checks are narrow. They cannot verify every model claim or determine whether a command is appropriate. No additional privileges are granted.
+- Right-click selected text to copy it. Editable areas offer the system editing menu. Review clipboard contents before pasting in Terminal, where a newline may run a command. Use **×** or **Escape** to close an app dialog before submitting.
 
 ### Optional AI agent (introduced in 1.4.0)
 
@@ -275,10 +281,10 @@ text-only aggregate, not a bundled evidence archive; retain the project folder.
 
 ### Release status
 
-The Apple Silicon 1.5.0 preview DMG is built by GitHub Actions when the version
+The Apple Silicon 1.6.0 preview DMG is built by GitHub Actions when the version
 tag is pushed. When that build passes, the DMG and SHA-256 checksum are attached
-to the [1.5.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.5.0).
-The 1.5.0 release passed packaged desktop testing on the hosted runner and installer signature checks; installation on a separate end-user Mac remains to be verified. This update does not embed
+to the [1.6.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.6.0).
+The 1.6.0 release passed packaged desktop testing on the hosted runner and installer signature checks; installation on a separate end-user Mac remains to be verified. This update does not embed
 the AI weights in the DMG; Ollama is the local runtime and the setup script
 downloads weights on the user's machine.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 — Guided investigations
+
+- Keep an editable goal, confirmed findings, next step and status with each local chat. Show recent topic excerpts and keep both ends of long evidence.
+- Offer Quick, Guided and Technical replies, 8K and 4K context options, streamed text and labeled partial answers.
+- Format Markdown tables, lists, headings, collapsible details and highlighted code locally. Keep HTML, embedded remote images and links inert.
+- Summarize displayed packet rows and completed report counts, review selected journal text or saved evidence, and distinguish permission failures from missing commands.
+- Add native context menus and explicit close controls. Dismiss empty forms without validating or submitting them.
+- Read prior chat files and upgrade their format on save. Keep existing agent approval rules.
+
 ## 1.5.0 — Graphite Workbench
 
 - Introduce graphite surfaces, amber accents, unified project selection, open tool tabs and keyboard search.
