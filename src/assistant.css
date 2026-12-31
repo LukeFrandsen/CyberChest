@@ -39,7 +39,9 @@ dialog .dialog-heading{position:sticky;top:0;background:var(--panel);z-index:2}
 dialog .icon-button,dialog [aria-label^="Close"]{display:grid;place-items:center;min-width:30px;min-height:30px;font-size:20px;line-height:1;border-radius:6px}
 dialog .icon-button:hover{color:var(--text);background:var(--panel2)}
 #inspector .reply-body{font-size:13px}
-#inspector .agent-toolbar select{flex:1 1 125px;min-width:124px}
+#inspector .agent-toolbar select{flex:1 1 145px;min-width:145px}
+#inspector .agent-toolbar:has(#agent-mode option:not([value="assistant"]):checked) select{flex-basis:100%}
+#inspector .agent-toolbar:not(:has(#agent-revoke:enabled)) #agent-revoke{display:none}
 #inspector .agent-toolbar{gap:4px}
 #inspector .agent-toolbar:has(#agent-mode option[value="assistant"]:checked) :is(#agent-folder,#agent-revoke,#agent-scope){display:none}
 @media(max-height:660px){

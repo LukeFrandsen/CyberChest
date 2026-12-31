@@ -301,6 +301,15 @@ async function startTerminal(restart=false){if(!api||!term||(!restart&&running)|
 byId("restart-terminal").addEventListener("click",()=>{if(!starting&&(!running||confirm("Restart the shell and stop its current command?")))startTerminal(true);});
 if(!api||!window.Terminal||!window.FitAddon){terminalStatus.textContent="Open with npm start after running npm install.";}else{term=new Terminal({cursorBlink:true,fontSize:14,fontFamily:"Menlo, Monaco, Consolas, monospace",scrollback:5000,theme:{background:"#10151d",foreground:"#d6e0ec",cursor:"#e6af62",selectionBackground:"#53698980"}});fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open(byId("terminal-screen"));term.attachCustomKeyEventHandler(event=>{if(event.key==="Tab"&&!event.ctrlKey&&!event.altKey&&!event.metaKey){if(event.type==="keydown"){event.preventDefault();if(running)api.writeShell(event.shiftKey?"\x1b[Z":"\t");}return false;}return true;});const unsub=[api.onData((data)=>term.write(data)),api.onExit((code)=>{running=false;terminalStatus.textContent="Shell exited ("+code+")";}),api.onDirectory(({directory:next})=>{const changed=directory!==next;directory=next;markDirectory();if(changed)revealDirectory();}),api.onDirectoryError((message)=>fileStatus.textContent=message)];term.onData((data)=>{if(running)for(let i=0;i<data.length;i+=16384)api.writeShell(data.slice(i,i+16384));});const observer=new ResizeObserver(resizeTerminal);observer.observe(byId("terminal-screen"));startTerminal();}
 
+// xterm draws its own selection on a canvas. Let it focus the helper
+// textarea first, then offer the normal edit actions on that selection.
+api?.onTerminalSelectAll(()=>term?.selectAll());
+byId("terminal-screen").addEventListener("contextmenu", event => {
+  if (!term) return;
+  event.preventDefault();
+  term.focus();
+  api.terminalMenu(term.hasSelection());
+});
 let completedSummary = '';
 const scanTarget=byId("scan-target"),scanType=byId("scan-type"),scanButton=byId("scan-button"),cancelScan=byId("cancel-scan"),scanCommand=byId("scan-command"),scanStatus=byId("scan-status"),scanOutput=byId("scan-output");let scanRunning=false,previewVersion=0,scanCompleted=false,commandEdited=false,lastScanCommand="",lastScanTarget="";
 const explanations={basic:"A balanced first look using Nmap's default selection of common ports.",quick:"A faster scan of fewer common ports using -T4 and -F.",service:"Adds -sV to identify services and version information on open ports.",ports:"Adds -p- to test every TCP port; this can take considerably longer.","operating-system":"Adds -O to estimate the operating system; elevated privileges may be required."};

@@ -175,7 +175,7 @@
       } else agentOutput=response.content||'Action completed.';
       agentActionStatus='Review the result before sending it to the AI.';
     } catch(error) { if(version===generation) agentActionStatus=error.message; }
-    finally { if(version===generation){agentBusy=false;renderHistory();refreshAgentLog();} }
+    finally { if(version===generation){agentBusy=false;mark(agentActionStatus);renderHistory();refreshAgentLog();} }
   }
   const active = () => el('ai-workspace').classList.contains('active');
   function mark(text) { el('ai-status').textContent = text || ''; }
@@ -233,7 +233,7 @@
       for (const img of message.images || []) section.append(imageTile(img, 'Chat screenshot'));
       if(message.role==='user'){
         section.append(element('div','ai-text',message.content));
-        const hint=CCReply.issue(message.content);
+        const hint=history[index+1]?.role==='assistant'?'':CCReply.issue(message.content);
         if(hint) section.append(element('p','reply-warning',hint));
       }else{
         CCReply.render(section,message.content,async code=>{
@@ -384,7 +384,10 @@
         const box=el('ai-messages'), offset=box.scrollTop, following=box.scrollHeight-offset-box.clientHeight<45;
         stream=null;busy=false;renderHistory();
         if(!following)box.scrollTop=offset;
-        else if(!pendingAction)box.querySelector('.ai-message:last-child.assistant')?.scrollIntoView({block:'nearest'});
+        else if(!pendingAction){
+          const reply=box.querySelector('.ai-message:last-child.assistant');
+          if(reply)box.scrollTop+=reply.getBoundingClientRect().top-box.getBoundingClientRect().top-10;
+        }
       }
     }
   });
@@ -416,8 +419,7 @@
   el('terminal-to-ai')?.addEventListener('click', () => {
     const text=term?.getSelection();
     if(!text)return reportError('Select terminal output before using Analyze selection.');
-    const hint=CCReply.issue(text);
-    share('Review this terminal selection. The command and exit status are unknown unless shown.\n'+(hint?hint+'\n':'')+'\n'+CCReply.excerpt(text,6000),'terminal');
+    share('Review this terminal selection. The command and exit status are unknown unless shown.\n\n'+CCReply.excerpt(text,6000),'terminal');
   });
   el('packets-to-ai')?.addEventListener('click', () => {
     const text=packetEvidence();

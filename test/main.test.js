@@ -46,7 +46,13 @@ test('trusted IPC persists notes, protects duplicates, handles export cancellati
     const other = await invoke('projects:create',{name:'Other'});
     assert.equal((await invoke('notes:image-read',{projectId:other.project.id,relative:image.relative})).ok,false);
     const messages = [{role:'user',content:'Screenshot evidence',images:[screenshot]}];
-    assert.equal((await invoke('ai:history-save',{projectId:project.project.id,messages})).ok,true);
+    const memory={goal:'Test objective',style:'quick',contextSize:4096};
+    assert.equal((await invoke('ai:history-save',{projectId:project.project.id,messages,memory})).ok,true);
+    const savedChat=await invoke('ai:history-read',project.project.id);
+    assert.equal(savedChat.memory.goal,memory.goal);
+    assert.equal(savedChat.memory.style,memory.style);
+    assert.equal(savedChat.memory.contextSize,4096);
+    assert.ok(!(await invoke('ai:history-read',other.project.id)).memory?.goal);
     assert.deepEqual(JSON.parse(JSON.stringify((await invoke('ai:history-read',project.project.id)).messages)),messages);
     assert.equal((await invoke('ai:history-read',other.project.id)).messages.length,0);
     assert.equal((await invoke('ai:history-save',{projectId:project.project.id,messages:[{role:'system',content:'invalid'}]})).ok,false);

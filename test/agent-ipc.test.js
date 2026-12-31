@@ -16,9 +16,10 @@ test('agent IPC requires one-time explicit approval, logs denial/success and res
   const electron={BrowserWindow:Window,ipcMain:{handle:(name,fn)=>handlers.set(name,fn),on(){}},shell:{},dialog:{showMessageBox:async(_win,options)=>{calls++;assert.equal(options.defaultId,0);return {response:confirm};},showOpenDialog:async()=>({canceled:false,filePaths:[lab]})},app:{getPath:()=>root,getVersion:()=> '1.4.0',whenReady:()=>Promise.resolve(),on(){}}};
   const main=path.join(__dirname,'../main.js'), realRequire=createRequire(main);
   const realAI=realRequire('./local-ai');
+  let incomplete=false;
   let content='```cyberchest-action\n{"action":"docs","query":"nmap"}\n```';
   try {
-    vm.runInNewContext(await fs.readFile(main,'utf8'),{require:name=>name==='electron'?electron:name==='./local-ai'?{...realAI,chat:async()=>content}:name==='./dependencies'?{detectNmap:async()=>({binary:'nmap'})}:realRequire(name),__dirname:path.dirname(main),process:{platform:process.platform,env:{CYBERCHEST_PROJECTS_ROOT:path.join(root,'projects')}},setInterval,clearInterval,setTimeout,clearTimeout,console,AbortController,fetch});
+    vm.runInNewContext(await fs.readFile(main,'utf8'),{require:name=>name==='electron'?electron:name==='./local-ai'?{...realAI,chat:async({onFinish})=>{onFinish({incomplete});return content;}}:name==='./dependencies'?{detectNmap:async()=>({binary:'nmap'})}:realRequire(name),__dirname:path.dirname(main),process:{platform:process.platform,env:{CYBERCHEST_PROJECTS_ROOT:path.join(root,'projects')}},setInterval,clearInterval,setTimeout,clearTimeout,console,AbortController,fetch});
     await new Promise(resolve=>setImmediate(resolve));
     const event={sender:win.webContents,senderFrame:win.webContents.mainFrame};
     const invoke=(name,input)=>handlers.get(name)(event,input);
@@ -30,6 +31,11 @@ test('agent IPC requires one-time explicit approval, logs denial/success and res
     assert.equal((await invoke('ai:chat',args)).proposal,null);
     assert.equal((await invoke('ai:agent-configure',{projectId:pr.id,mode:'read-only'})).ok,true);
     assert.equal((await invoke('ai:agent-folder',{projectId:pr.id})).ok,true);
+    incomplete=true;
+    const partial=await invoke('ai:chat',args);
+    assert.equal(partial.incomplete,true);
+    assert.equal(partial.proposal,null);
+    incomplete=false;
     let p=(await invoke('ai:chat',args)).proposal;
     assert.ok(p.token);
     assert.equal((await invoke('ai:agent-approve','unrecognized')).ok,false);

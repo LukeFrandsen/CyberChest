@@ -69,6 +69,20 @@ module.exports=async function({win,main,evaluate,rpc,delay}) {
     await app(`(()=>{const e=process.mainModule.require('electron');e.clipboard.writeText('Disposable paste test');e.BrowserWindow.getAllWindows()[0].webContents.paste();return true;})()`);
     await delay(200);
     if(await ui("byId('ai-prompt').value")!=='Disposable paste test')throw Error('Paste failed');
+    await app("globalThis.testRoles=[];true");
+    await ui("switchTool('terminal');true");await delay(250);
+    const terminal=await ui(`(()=>{
+      term.selectAll();
+      const rect=byId('terminal-screen').getBoundingClientRect();
+      return {x:rect.left+24,y:rect.top+20};
+    })()`);
+    const terminalRoles=await rightClick(terminal);
+    if(!['copy','paste'].every(role=>terminalRoles.some(([name,enabled])=>name===role&&enabled)))throw Error('Terminal menu '+JSON.stringify(terminalRoles));
+    await app("process.mainModule.require('electron').BrowserWindow.getAllWindows()[0].webContents.copy();true");
+    await delay(200);
+    const copied=await app("process.mainModule.require('electron').clipboard.readText()");
+    if(!copied || copied!==await ui('term.getSelection()'))throw Error('Terminal selection copy failed');
+    await ui("term.clearSelection();switchTool('ai');byId('ai-prompt').value='';byId('ai-prompt').dispatchEvent(new Event('input'));true");
     await app("process.mainModule.require('electron').Menu.prototype.popup=globalThis.testPopup;true");
     console.log('Native right-click menu, clipboard copy and paste PASS');
   }

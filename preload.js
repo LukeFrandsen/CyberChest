@@ -11,6 +11,8 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld("cyberChest", {
+  onTerminalSelectAll: callback => subscribe("terminal:select-all",callback),
+  terminalMenu: selected => ipcRenderer.invoke("terminal:menu", selected),
   copyText: text => ipcRenderer.invoke("clipboard:copy-text", text),
   agentConfigure: input => ipcRenderer.invoke("ai:agent-configure", input),
   agentFolder: input => ipcRenderer.invoke("ai:agent-folder", input),

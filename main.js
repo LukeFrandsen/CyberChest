@@ -719,6 +719,13 @@ async function historyFile(projectId) {
   await fs.mkdir(folder, { recursive: true });
   return path.join(folder, "ai-chat.json");
 }
+ipcMain.handle("terminal:menu", (event, selected) => {
+  trusted(event);
+  Menu.buildFromTemplate([
+    {role:'copy', enabled:selected === true}, {role:'paste'},
+    {type:'separator'}, {label:'Select All', click:()=>event.sender.send('terminal:select-all')}
+  ]).popup({window});
+});
 ipcMain.handle("clipboard:copy-text", (event, text) => {
   trusted(event); if (typeof text !== 'string' || text.length > 500000) throw Error('Invalid clipboard text.');
   clipboard.writeText(text);
