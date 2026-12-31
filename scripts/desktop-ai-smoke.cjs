@@ -67,7 +67,7 @@ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCA
     })()`);
     console.log('Desktop agent: mode, shortcut, approval, real macOS diagnostic, result review, activity log:',agentResult?'PASS':'FAIL');
     await require('./workbench-check.cjs')({evaluate,win,rpc,delay});
-    await evaluate(win,`switchTool('ai');true`); const shot=await rpc(win,'Page.captureScreenshot',{format:'png'});
+    await require('./assistant-check.cjs')({win,main,evaluate,rpc,delay}); const shot=await rpc(win,'Page.captureScreenshot',{format:'png'});
     await fs.mkdir(path.join(__dirname,'../test-results'),{recursive:true}); await fs.writeFile(path.join(__dirname,'../test-results/ai-chat.png'),Buffer.from(shot.data,'base64'));
   } finally { try{if(win) await rpc(win,'Browser.close')}catch{};win?.close();main?.close();if(child.exitCode===null)child.kill('SIGTERM');await delay(500);await fs.rm(root,{recursive:true,force:true}); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

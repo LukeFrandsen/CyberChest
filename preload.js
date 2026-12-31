@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("cyberChest", {
   agentDecline: token => ipcRenderer.invoke("ai:agent-decline", token),
   agentLog: projectId => ipcRenderer.invoke("ai:agent-log", projectId),
   aiStatus: () => ipcRenderer.invoke("ai:status"),
+  onAIDelta: callback => subscribe("ai:delta", callback),
   aiChat: input => ipcRenderer.invoke("ai:chat", input),
   aiCancel: () => ipcRenderer.invoke("ai:cancel"),
   aiHistoryRead: id => ipcRenderer.invoke("ai:history-read", id),

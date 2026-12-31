@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, Menu } = require("electron");
 const { randomUUID } = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs/promises");
@@ -738,14 +738,14 @@ ipcMain.handle("ai:history-read", async (event, projectId) => {
     const file = await historyFile(projectId);
     let stat; try { stat = await fs.lstat(file); } catch (error) { if (error.code === "ENOENT") return { ok: true, messages: [] }; throw error; }
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 32 * 1024 * 1024) throw Error("Invalid saved chat file.");
-    return { ok: true, messages: localAI.validateHistory(await readJson(file, [])) };
+    return { ok: true, ...localAI.conversation(await readJson(file, [])) };
   } catch (error) { return { ok: false, error: error.message }; }
 });
 ipcMain.handle("ai:history-save", async (event, input) => serialized(async () => {
   trusted(event);
   try {
     const file = await historyFile(input?.projectId);
-    await writeJson(file, localAI.validateHistory(input?.messages));
+    await writeJson(file, localAI.conversation(input));
     return { ok: true };
   } catch (error) { return { ok: false, error: error.message }; }
 }));
@@ -897,16 +897,25 @@ ipcMain.handle("ai:chat", async (event, input) => {
   try {
     const project = input?.projectId ? (await loadProject(input.projectId)).metadata : null;
     const [nmap, tshark] = await Promise.all([detectNmap().then(() => true, () => false), capture.detect().then(() => true, () => false)]);
+    let incomplete = false, checked = false;
+    const requestId = input?.requestId;
     const content = await localAI.chat({
+      onDelta: delta => {
+        if (!controller.signal.aborted && typeof requestId === 'string' && requestId.length <= 64 && !event.sender.isDestroyed()) {
+          event.sender.send('ai:delta', { requestId, delta });
+        }
+      },
+      onFinish: result => { incomplete = result.incomplete; checked = !!result.checked; },
       model: input?.model, messages: input?.messages, signal: controller.signal,
-      context: { version: app.getVersion(), platform: process.platform, project, activeTab: input?.activeTab, nmap, tshark, agent: state.projectId === (input?.projectId || "") ? state : null }
+      context: { memory: localAI.preferences(input?.memory), version: app.getVersion(), platform: process.platform, project, activeTab: input?.activeTab, nmap, tshark, agent: state.projectId === (input?.projectId || "") ? state : null }
     });
     let proposal = null, proposalError = "";
-    if (!controller.signal.aborted && state.mode !== "assistant" && state.projectId === (input?.projectId || "")) {
+    controller.signal.throwIfAborted();
+    if (!incomplete && !checked && state.mode !== "assistant" && state.projectId === (input?.projectId || "")) {
       try { proposal = agent.propose(content, project?.target || "", state.revision); }
       catch (error) { proposalError = error.message; }
     }
-    return { ok: true, content, proposal, proposalError };
+    return { ok: true, content, incomplete, checked, proposal, proposalError };
   } catch (error) { return { ok: false, error: controller.signal.aborted ? "AI request stopped or timed out." : error.message }; }
   finally { clearTimeout(timeout); if (aiController === controller) aiController = null; }
 });
@@ -1009,6 +1018,20 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true
     }
+  });
+
+  // Native edit commands preserve selection and use the normal paste event for
+  // image attachments and xterm. No general clipboard read access in preload.
+  window.webContents.on('context-menu', (_event, { isEditable, selectionText, editFlags = {} }) => {
+    if (!isEditable && !selectionText) return;
+    const items = isEditable ? [
+      {role:'undo', enabled:editFlags.canUndo}, {role:'redo', enabled:editFlags.canRedo},
+      {type:'separator'}, {role:'cut', enabled:editFlags.canCut},
+      {role:'copy', enabled:!!selectionText || editFlags.canCopy},
+      {role:'paste', enabled:editFlags.canPaste || clipboard.availableFormats().some(f => f.startsWith('image/'))},
+      {type:'separator'}, {role:'selectAll'}
+    ] : [{role:'copy'}, {role:'selectAll'}];
+    Menu.buildFromTemplate(items).popup({window});
   });
 
   window.webContents.on('will-prevent-unload', event => {

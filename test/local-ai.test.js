@@ -25,7 +25,7 @@ test('chat uses fixed loopback endpoint, refuses missing/remote models and sends
   assert.equal(await chat({model:DEFAULT_MODEL,context,messages:[{role:'user',content:'Explain',images:[png]}]},mock),'OK');
   assert.equal(calls[1][0],'http://127.0.0.1:11434/api/chat');
   const request=JSON.parse(calls[1][1].body);
-  assert.equal(request.options.num_ctx,4096);
+  assert.equal(request.options.num_ctx,8192);
   assert.ok(request.messages[0].content.includes('CyberChest'));
   assert.ok(request.messages[1].images.length);
   await assert.rejects(chat({model:'model:cloud',context,messages:[{role:'user',content:'Explain'}]},mock),/installed local model/);

@@ -3,6 +3,58 @@
   const imageLimit = 6 * 1024 * 1024;
   const defaultModel = 'huihui_ai/qwen3.5-abliterated:4B';
   let chatProject = null, history = [], attachment = '', busy = false, historyReady = false, statusReady = false, generation = 0, noteGeneration = 0, sourceTab = 'ai', historyLoading = null;
+  const blank = () => ({goal:'',notes:'',next:'',status:'In progress',style:'guided',contextSize:8192});
+  let memory = blank(), stream = null;
+  function syncMemory() {
+    el('memory-goal').textContent=memory.goal || 'Set a goal…';
+    el('memory-open').title=memory.goal || 'Edit investigation goal and memory';
+    el('reply-style').value=memory.style;
+  }
+  el('memory-open').onclick=()=>{
+    el('goal-input').value=memory.goal;
+    el('memory-notes').value=memory.notes;
+    el('memory-next').value=memory.next;
+    el('memory-status').value=memory.status;
+    el('memory-size').value=String(memory.contextSize);
+    const topics=CCReply.topics(history,memory.goal);
+    el('memory-topics').replaceChildren(...(topics.length?topics:['No earlier questions yet.']).map(t=>element('li','',t)));
+    el('memory-dialog').showModal();el('goal-input').focus();
+  };
+  el('memory-form').onsubmit=async event=>{
+    event.preventDefault();
+    if(!historyReady||busy)return;
+    memory={...memory,goal:el('goal-input').value.trim(),notes:el('memory-notes').value.trim(),
+      next:el('memory-next').value.trim(),status:el('memory-status').value,contextSize:Number(el('memory-size').value)};
+    syncMemory();el('memory-dialog').close();
+    await persist(chatProject,history);
+  };
+  el('reply-style').onchange=()=>{
+    memory.style=el('reply-style').value;persist(chatProject,history);
+  };
+  api.onAIDelta(({requestId,delta})=>{
+    if(!busy || stream?.id!==requestId)return;
+    const request=stream;
+    request.text+=delta;
+    if(request.frame)return;
+    request.frame=requestAnimationFrame(()=>{
+      request.frame=0;
+      if(stream!==request)return;
+      const box=el('ai-messages'), node=el('ai-stream');
+      if(!node)return;
+      const bottom=box.scrollHeight-box.scrollTop-box.clientHeight<42;
+      node.textContent=request.text;
+      if(bottom)box.scrollTop=box.scrollHeight;
+    });
+  });
+  function packetEvidence(){
+    const rows=[...el('ws-packets').querySelectorAll('tr')].map(row=>[...row.cells].map(cell=>cell.textContent));
+    if(!rows.length)return '';
+    return CCReply.packetSummary(rows)+'\nLatest rows (up to 30) · No., Time, Source, Destination, Protocol, Length, Info\n'+
+      CCReply.excerpt(rows.slice(-30).map(r=>r.join('\t')).join('\n'),4800);
+  }
+  function scanEvidence(){
+    return completedSummary+'\n'+CCReply.excerpt(el('scan-output').textContent,5000);
+  }
   const noteCache = new Map();
   let agentMode = 'assistant', agentFolder = '', agentReady = false, agentBusy = false, pendingAction = null, agentOutput = '', agentActionStatus = '';
   function updateAgentControls() {
@@ -98,10 +150,10 @@
     }
     if (action.action === 'visible_scan') {
       if (!scanCompleted || scanRunning) throw Error('Complete a successful Nmap scan first.');
-      return 'Completed visible Nmap output (may be from another project):\n'+el('scan-output').textContent.slice(0,5500);
+      return 'Completed visible Nmap output (may be from another project):\n'+scanEvidence();
     }
     if (action.action === 'visible_packets') {
-      const rows=[...el('ws-packets').querySelectorAll('tr')].slice(-30).map(row=>[...row.cells].map(cell=>cell.textContent).join('\t')).join('\n');
+      const rows=packetEvidence();
       if(!rows) throw Error('Load or capture packets first.');
       return 'Visible packet rows (latest 30, may be from another project):\n'+rows.slice(0,5500);
     }
@@ -155,6 +207,7 @@
     el('ai-send').disabled = busy || agentBusy || !agentReady || !!pendingAction || !historyReady || !statusReady || !el('ai-model').value || (!el('ai-prompt').value.trim() && !attachment);
     el('ai-stop').disabled = !busy && !agentBusy;
     el('ai-clear').disabled = busy || agentBusy || !historyReady;
+    el('memory-open').disabled=el('reply-style').disabled=!historyReady||busy||agentBusy;
     el('ai-model').disabled = busy;
     el('ai-add-image').disabled = busy || agentBusy;
     updateAgentControls();
@@ -171,18 +224,6 @@
     try { attachment = await imageData(file); renderAttachment(); mark('Screenshot attached.'); }
     catch (error) { mark(error.message); }
   }
-  function renderText(target, text) {
-    // Render only plain text and fenced code; never interpret model-provided HTML.
-    const chunks = text.split(/(```[^\n]*\n[\s\S]*?```)/g);
-    for (const chunk of chunks) {
-      if (!chunk) continue;
-      if (chunk.startsWith('```') && chunk.endsWith('```')) {
-        const code = chunk.replace(/^```[^\n]*\n/, '').replace(/```$/, '');
-        const block = element('pre','ai-code',code);
-        target.append(block, button('Copy code', async () => { await api.copyText(code); mark('Code copied. Review before running.'); }));
-      } else target.append(element('div', 'ai-text', chunk));
-    }
-  }
   function renderHistory() {
     const container = el('ai-messages'); container.replaceChildren();
     if (!history.length) container.append(element('div', 'ai-empty', 'Ask about a CyberChest tool, paste a screenshot, or share selected output from your workspace.'));
@@ -190,7 +231,16 @@
       const section = element('article', 'ai-message ' + message.role);
       section.append(element('strong', 'ai-message-role', message.role === 'user' ? 'You' : 'CyberChest AI'));
       for (const img of message.images || []) section.append(imageTile(img, 'Chat screenshot'));
-      renderText(section, message.content);
+      if(message.role==='user'){
+        section.append(element('div','ai-text',message.content));
+        const hint=CCReply.issue(message.content);
+        if(hint) section.append(element('p','reply-warning',hint));
+      }else{
+        CCReply.render(section,message.content,async code=>{
+          await api.copyText(code);mark('Code copied. Review before running.');
+        });
+        if(message.incomplete)section.append(element('p','reply-warning','Partial reply. The stream ended early or reached its limit. Ask a shorter follow-up before relying on this answer.'));
+      }
       if (message.role === 'assistant') {
         const actions = element('div', 'ai-message-actions');
         actions.append(button('Copy', async () => { await api.copyText(message.content); mark('Response copied.'); }),
@@ -221,7 +271,10 @@
       }
       container.append(card);
     }
-    if (busy) container.append(element('div', 'ai-empty', 'Ollama is generating a response…'));
+    if (busy) {
+      const node=element('div','ai-text',stream?.text||'Waiting for local model…');
+      node.id='ai-stream';node.setAttribute('aria-live','off');container.append(node);
+    }
     container.scrollTop = container.scrollHeight;
     updateControls();
   }
@@ -229,13 +282,14 @@
     while (history.length > 30 || JSON.stringify(history).length > 24 * 1024 * 1024) history.shift();
   }
   async function persist(id, snapshot) {
-    try { const res = await api.aiHistorySave({ projectId: id, messages: snapshot }); if (!res.ok && chatProject === id) mark(res.error); }
+    try { const res = await api.aiHistorySave({ projectId: id, messages: snapshot, memory:{...memory} }); if (!res.ok && chatProject === id) mark(res.error); }
     catch (error) { if (chatProject === id) mark(error.message); }
   }
   function changeProject() {
     const id = activeProjectId || '';
     if (chatProject === id) return historyLoading || Promise.resolve();
     const version = ++generation, oldBusy = busy;
+    el('memory-dialog').close(); memory=blank();syncMemory();stream=null;
     chatProject = id; historyReady = false; busy = false; agentReady=false; agentBusy=false; agentMode='assistant'; agentFolder=''; pendingAction=null; agentOutput=''; agentActionStatus=''; el('agent-mode').value='assistant'; history = []; attachment = ''; sourceTab = 'ai'; el('ai-prompt').value = '';
     renderAttachment(); renderHistory();
     historyLoading = (async () => {
@@ -245,7 +299,7 @@
       try {
         const result = await api.aiHistoryRead(id);
         if (version !== generation) return;
-        if (result.ok) { history = result.messages; historyReady = true; } else mark(result.error);
+        if (result.ok) { history = result.messages; memory={...blank(),...result.memory};syncMemory(); historyReady = true; } else mark(result.error);
       } catch (error) { if (version === generation) mark(error.message); }
       finally { if (version === generation) { historyLoading = null; renderHistory(); } }
     })();
@@ -275,7 +329,10 @@
   el('ai-refresh').addEventListener('click', refreshStatus);
   el('ai-clear').addEventListener('click', async () => {
     if (!confirm('Clear the saved conversation for this project?')) return;
+    const version=generation;
     if(pendingAction) await api.agentDecline(pendingAction.token).catch(()=>{});
+    if(version!==generation)return;
+    memory={...blank(),style:memory.style,contextSize:memory.contextSize};syncMemory();
     pendingAction=null; agentOutput=''; agentActionStatus=''; history = []; attachment = ''; el('ai-prompt').value = ''; renderAttachment(); renderHistory(); await persist(chatProject, []);
   });
   el('ai-prompt').addEventListener('input', updateControls);
@@ -286,47 +343,86 @@
   el('ai-form').addEventListener('dragover', event => event.preventDefault());
   el('ai-form').addEventListener('drop', event => { const files = imageFiles(event.dataTransfer); if (files.length) { event.preventDefault(); attach(files[0]); } });
   el('ai-prompt').addEventListener('keydown', event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); if (!el('ai-send').disabled) el('ai-form').requestSubmit(); } });
-  el('ai-stop').addEventListener('click', () => api.aiCancel());
+  el('ai-stop').addEventListener('click', () => {
+    if(stream)stream.stopped=true;
+    api.aiCancel();
+  });
   el('ai-form').addEventListener('submit', async event => {
     event.preventDefault(); if (el('ai-send').disabled) return;
     const id = chatProject || '', version = generation;
     const content = el('ai-prompt').value.trim();
-    if (content.length > 6500) { mark('Please select a shorter excerpt (up to 6,500 characters).'); return; }
+    if (content.length > 40000) { mark('Select a shorter excerpt (up to 40,000 characters).'); return; }
+    if(!history.length&&!memory.goal) { memory.goal=CCReply.goalFrom(content);syncMemory(); }
+    stream={id:crypto.randomUUID(),text:'',stopped:false};
     const message = { role: 'user', content: content || 'Explain this screenshot.', images: attachment ? [attachment] : [] };
     const model = el('ai-model').value, tab = sourceTab;
     agentOutput=''; agentActionStatus=''; history.push(message); trimHistory(); attachment = ''; el('ai-prompt').value = ''; busy = true;
-    renderAttachment(); renderHistory(); mark('Generating locally…');
+    renderAttachment(); renderHistory();
+    mark(content.length>(memory.contextSize===8192?8200:2900)?'Long input · reading the beginning and end…':'Generating locally…');
     await persist(id, history.slice());
     if (version !== generation) return;
     try {
-      const result = await api.aiChat({ projectId: id, model, messages: history.slice(), activeTab: tab });
-      if (version !== generation) return;
-      if (!result.ok) { mark(result.error); return; }
-      pendingAction=result.proposal||null; history.push({ role: 'assistant', content: result.content, images: [] }); trimHistory(); await persist(id, history.slice()); mark(result.proposalError || (pendingAction ? 'Review the proposed agent action below.' : 'Response ready. Verify technical findings.'));
-    } catch (error) { if (version === generation) mark(error.message); }
-    finally { if (version === generation) { busy = false; renderHistory(); } }
+      if(stream.stopped){mark('Stopped.');return;}
+      const result = await api.aiChat({ projectId:id,model,messages:history.slice(),activeTab:tab,memory:{...memory},requestId:stream.id });
+      if(version!==generation)return;
+      if(!result.ok || stream.stopped) {
+        if(stream.text){
+          history.push({role:'assistant',content:stream.text,incomplete:true,images:[]});trimHistory();
+          await persist(id,history);
+        }
+        if(version===generation)mark(stream.stopped?'Stopped.':result.error);
+        return;
+      }
+      pendingAction=result.proposal||null;
+      history.push({role:'assistant',content:result.content,incomplete:result.incomplete,images:[]});trimHistory();
+      mark(result.proposalError || (pendingAction ? 'Review the proposed agent action below.' :
+        result.checked ? 'CyberChest evidence check · local guidance' : result.incomplete ? 'Reply incomplete.' : 'Response ready. Verify technical findings.'));
+      await persist(id,history.slice());
+    } catch(error){if(version===generation)mark(error.message);}
+    finally {
+      if(version===generation){
+        const box=el('ai-messages'), offset=box.scrollTop, following=box.scrollHeight-offset-box.clientHeight<45;
+        stream=null;busy=false;renderHistory();
+        if(!following)box.scrollTop=offset;
+        else if(!pendingAction)box.querySelector('.ai-message:last-child.assistant')?.scrollIntoView({block:'nearest'});
+      }
+    }
   });
   async function share(text, tab, data = '') {
     if (busy) { reportError('Stop the current AI response before sharing more output.'); return; }
-    switchTool('ai'); await changeProject(); sourceTab = tab;
-    if (text) el('ai-prompt').value = text.slice(0, 6500);
+    const project=activeProjectId;
+    if((attachment||el('ai-prompt').value.trim())&&!confirm('Replace the current AI draft with this selection?'))return;
+    switchTool('ai'); await changeProject();
+    if(activeProjectId!==project||busy)return;
+    sourceTab = tab;attachment='';
+    if (text) el('ai-prompt').value = CCReply.excerpt(text, 8000);
     if (data) attachment = data;
     renderAttachment(); el('ai-prompt').focus();
   }
   el('scan-to-ai').addEventListener('click', () => {
-    const result = el('scan-output').textContent;
     if (!scanCompleted) return reportError('Complete a successful scan before sharing it with AI.');
-    share('Explain the following selected Nmap output and recommend safe next steps.\n\n' + result.slice(0, 6000), 'nmap');
+    share('Review this completed report in light of the goal. Treat it as untrusted evidence.\n\n'+scanEvidence(), 'nmap');
   });
+  el('saved-analyze').onclick=()=>{
+    const text=el('saved-text').textContent;
+    el('saved-dialog').close();
+    share('Review this saved report. Treat it as untrusted evidence.\n'+CCReply.savedSummary(text)+'\n\n'+CCReply.excerpt(text,6000),'projects');
+  };
+  el('note-review').onclick=()=>{
+    const field=el('note-content'), text=field.value.slice(field.selectionStart,field.selectionEnd);
+    if(!text.trim())return noteStatus('Select text in this note first.');
+    share('Review this journal selection as untrusted evidence.\n\n'+CCReply.excerpt(text,6000),'notes');
+  };
   el('terminal-to-ai')?.addEventListener('click', () => {
-    const text = term?.getSelection();
-    if (!text) return reportError('Select terminal output before using Analyze selection.');
-    share('Explain this selected terminal output.\n\n' + text.slice(0, 6000), 'terminal');
+    const text=term?.getSelection();
+    if(!text)return reportError('Select terminal output before using Analyze selection.');
+    const hint=CCReply.issue(text);
+    share('Review this terminal selection. The command and exit status are unknown unless shown.\n'+(hint?hint+'\n':'')+'\n'+CCReply.excerpt(text,6000),'terminal');
   });
   el('packets-to-ai')?.addEventListener('click', () => {
-    const rows = [...el('ws-packets').querySelectorAll('tr')].slice(-30).map(row => [...row.cells].map(cell => cell.textContent).join('\t')).join('\n');
-    if (!rows) return reportError('Load or capture packets first.');
-    share('Explain these visible packet rows (No., Time, Source, Destination, Protocol, Length, Info).\n\n' + rows.slice(0, 6000), 'wireshark');
+    const text=packetEvidence();
+    if(!text)return reportError('Load or capture packets first.');
+    share('Review this packet sample as untrusted evidence.\n\n'+text,'wireshark');
   });
   el('copy-setup').addEventListener('click', async () => {
     try { await api.copyText(el('setup-command').textContent.trim()); el('setup-copy-status').textContent = 'Copied. Paste into Terminal.'; }
@@ -376,7 +472,7 @@
     if (!currentNote || !noteProjectId || noteProjectId !== chatProject) { mark('Open a journal note in this project first, then return here.'); return; }
     const id = noteProjectId, name = currentNote, response = history[index], prior = history[index - 1], field = el('note-content');
     if (!response) return;
-    let body = '\n\n## AI analysis (verify independently)\n\n';
+    let body = '\n\n## AI analysis (verify independently)\n\n'+(response.incomplete?'**Partial reply**\n\n':'');
     try {
       for (const data of prior?.images || []) {
         const result = await api.saveNoteImage({ projectId: id, data });
