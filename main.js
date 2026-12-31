@@ -897,7 +897,7 @@ ipcMain.handle("ai:chat", async (event, input) => {
   try {
     const project = input?.projectId ? (await loadProject(input.projectId)).metadata : null;
     const [nmap, tshark] = await Promise.all([detectNmap().then(() => true, () => false), capture.detect().then(() => true, () => false)]);
-    let incomplete = false, checked = false;
+    let incomplete = false, checked = false, filtered = false;
     const requestId = input?.requestId;
     const content = await localAI.chat({
       onDelta: delta => {
@@ -905,13 +905,13 @@ ipcMain.handle("ai:chat", async (event, input) => {
           event.sender.send('ai:delta', { requestId, delta });
         }
       },
-      onFinish: result => { incomplete = result.incomplete; checked = !!result.checked; },
+      onFinish: result => { incomplete = result.incomplete; checked = !!result.checked; filtered = !!result.filtered; },
       model: input?.model, messages: input?.messages, signal: controller.signal,
       context: { memory: localAI.preferences(input?.memory), version: app.getVersion(), platform: process.platform, project, activeTab: input?.activeTab, nmap, tshark, agent: state.projectId === (input?.projectId || "") ? state : null }
     });
     let proposal = null, proposalError = "";
     controller.signal.throwIfAborted();
-    if (!incomplete && !checked && state.mode !== "assistant" && state.projectId === (input?.projectId || "")) {
+    if (!incomplete && !checked && !filtered && state.mode !== "assistant" && state.projectId === (input?.projectId || "")) {
       try { proposal = agent.propose(content, project?.target || "", state.revision); }
       catch (error) { proposalError = error.message; }
     }

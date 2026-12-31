@@ -24,9 +24,9 @@ module.exports=async function({win,main,evaluate,rpc,delay}) {
     const body=JSON.parse(options.body);
     if(!body.stream||!body.messages.at(-1).content.includes('Check saved evidence')||body.options.num_ctx!==8192)throw Error('Missing saved goal or settings');
     return {ok:true,body:(async function*(){
-      yield Buffer.from(JSON.stringify({message:{content:'## Evidence review'}})+'\\n');
+      yield Buffer.from(JSON.stringify({message:{content:'## Evidence review\\n'}})+'\\n');
       await new Promise(resolve=>setTimeout(resolve,800));
-      yield Buffer.from(JSON.stringify({message:{content:${JSON.stringify(markdown.slice('## Evidence review'.length))}},done:true})+'\\n');
+      yield Buffer.from(JSON.stringify({message:{content:${JSON.stringify(markdown.slice('## Evidence review'.length+1))}},done:true})+'\\n');
     })()};
   };true`);
   await ui(`(async()=>{

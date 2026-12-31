@@ -39,7 +39,7 @@ const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCA
       byId('note-content').dispatchEvent(new ClipboardEvent('paste',{clipboardData:transfer,bubbles:true,cancelable:true}));await wait(()=>byId('note-images').querySelector('img'));await saveCurrentNote();
       if(!byId('note-content').value.includes('assets/'))throw Error('Missing Markdown attachment');
       byId('note-images').querySelector('button:last-child').click();await wait(()=>byId('ai-attachments').querySelector('img')&&!byId('ai-send').disabled);
-      byId('ai-form').requestSubmit();await wait(()=>byId('ai-messages').textContent.includes('Screenshot received.'));
+      byId('ai-form').requestSubmit();await wait(()=>byId('ai-messages').querySelector('.ai-message.assistant')?.textContent.includes('Screenshot received.'));
       [...byId('ai-messages').querySelectorAll('button')].find(b=>b.textContent==='Save to journal').click();await wait(()=>byId('note-content').value.includes('Screenshot received.'));
       await saveCurrentNote();
       const saved=await api.readNote({projectId:project.project.id,name:note.name});const history=await api.aiHistoryRead(project.project.id);

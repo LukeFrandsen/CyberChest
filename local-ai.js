@@ -91,12 +91,34 @@ async function installedModels(fetcher = fetch) {
 }
 async function readChat(response, {onDelta, onFinish, signal}) {
   let answer = '', done = false, incomplete = false, pending = '';
+  // Buffer one line so a split command cannot leak into the live preview
+  // before the same validation applied to the saved response.
+  let line='', received=0, fenced=false, filtered=false;
+  const prose = new Set();
+  function emit(value) {
+    if (/\bsudo\b[^\n]*\bbrew\b/i.test(value)) {
+      value='Warning — An elevated Homebrew suggestion was suppressed. Check installation and your shell search path first.\n';
+      filtered=true;
+    }
+    if (/^\s*(```|~~~)/.test(value)) fenced=!fenced;
+    const normalized=value.trim().replace(/\s+/g,' ');
+    if (!fenced && /^[A-Za-z]/.test(normalized) && normalized.length>55) {
+      if (prose.has(normalized)) return;
+      prose.add(normalized);
+    }
+    const safe=value.slice(0,40000-answer.length);
+    incomplete ||= safe.length!==value.length;
+    answer+=safe;
+    if(safe)onDelta?.(safe);
+  }
   function consume(part) {
     if (part.error) throw Error(String(part.error).slice(0,350));
     const chunk = part.message?.content ?? '';
     if (typeof chunk !== 'string') throw Error('Invalid Ollama response.');
-    const delta = chunk.slice(0,40000-answer.length);
-    if (delta) { answer += delta; onDelta?.(delta); }
+    const delta = chunk.slice(0,40000-received);
+    received+=delta.length;
+    const lines=(line+delta).split('\n');line=lines.pop();
+    for(const part of lines)emit(part+'\n');
     incomplete ||= delta.length !== chunk.length || part.done_reason === 'length';
     if (part.done) done = true;
   }
@@ -120,8 +142,9 @@ async function readChat(response, {onDelta, onFinish, signal}) {
     if (!done && !incomplete && pending.trim()) consume(JSON.parse(pending + decoder.decode()));
   }
   signal?.throwIfAborted();
+  if (line) emit(line);
   if (!answer.trim()) throw Error('Empty model response. Try a shorter message or refresh Ollama.');
-  onFinish?.({incomplete:incomplete || !done});
+  onFinish?.({incomplete:incomplete || !done,filtered});
   return answer;
 }
 // Reachability is not an association record. Handle this recurring category
@@ -129,11 +152,18 @@ async function readChat(response, {onDelta, onFinish, signal}) {
 function evidenceCheck(message, memory) {
   if (message.images.length) return '';
   const text = message.content;
+  if (/command not found/i.test(text) && text.length<3000) {
+    return [
+      '**“Command not found” means the shell could not locate the program.** That message alone does not indicate a need for administrator access.',
+      '1. Check the spelling. For CyberChest tools, open **AI Assistant → Refresh → Tools & setup** to see what the app detected.\n2. Share the tool name and detection status. Omit private paths and passwords.',
+      memory.style==='technical'?'## Technical details\nPATH is the list of folders your shell searches for programs. An app can find a tool using an absolute path even when Terminal cannot find it by name.':''
+    ].filter(Boolean).join('\n\n');
+  }
   const aboutWifi = /wi[\s\u2010-\u2015-]?fi|wireless/i;
   const count = /how many|\bcount\b|\btotal\b|which devices|all (?:the )?devices|who(?:'s| is) (?:on|connected)/i;
   const evidence = /reachable hosts?|hosts? up|marked up|Nmap scan report|Nmap done:|SYN Stealth Scan|IP addresses checked|reported up/i;
-  const intent = aboutWifi.test(text) ? text : memory.goal;
-  if (!aboutWifi.test(intent) || !count.test(intent) || !evidence.test(text)) return '';
+  const intent = memory.goal+' '+text.slice(0,350);
+  if (!aboutWifi.test(intent) || !count.test(intent) || !evidence.test(text) || /what (does|is) .*(mean|error)|explain (the |this )?error/i.test(text.slice(0,150))) return '';
   const warning = issue(text);
   return [
     '**A reachability report cannot give you a Wi-Fi device count.** Wired devices can respond, and sleeping wireless devices can be missed.',

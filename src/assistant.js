@@ -7,7 +7,7 @@
   }
   function goalFrom(text='') {
     const line = text.split('\n',1)[0].trim();
-    return line.length <= 260 && !/^(?:\$ |sudo |nmap |Analyze this journal screenshot|Explain this screenshot|Review this |Explain (?:these|this|the following)|Analyze the following approved)/i.test(line) ? line : '';
+    return line.length <= 260 && !/^(?:\$ |sudo |nmap |Analyze this journal screenshot|Explain this screenshot|Review this |Explain (?:these visible packet rows|this selected terminal output|the following selected Nmap output)|Analyze the following approved)/i.test(line) ? line : '';
   }
   function excerpt(text, limit) {
     if (text.length <= limit) return text;
