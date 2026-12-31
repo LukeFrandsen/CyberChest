@@ -1,6 +1,6 @@
 {
   "name": "cyberchest",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -11,7 +11,8 @@
     "test:desktop": "node scripts/desktop-smoke.cjs",
     "setup:macos": "bash scripts/setup-macos.sh",
     "test:desktop:ai": "node scripts/desktop-ai-smoke.cjs",
-    "add-tool": "node scripts/add-tool.cjs"
+    "add-tool": "node scripts/add-tool.cjs",
+    "benchmark:ai": "node scripts/benchmark-assistant.cjs"
   },
   "keywords": [],
   "author": "Luke Frandsen",

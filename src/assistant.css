@@ -49,3 +49,33 @@ dialog .icon-button:hover{color:var(--text);background:var(--panel2)}
   #inspector .agent-scope:empty{display:none}
   #inspector .ai-messages{flex-basis:60px;min-height:60px}
 }
+/* Per-project AI settings and provenance */
+#settings-dialog{width:min(580px,92vw);max-height:88vh;overflow:auto}
+#settings-dialog form,#memory-dialog form{padding:0 20px}
+:is(#settings-dialog,#memory-dialog) .dialog-heading{padding:15px 0 12px;margin-bottom:10px;border-bottom:1px solid var(--border)}
+:is(#settings-dialog,#memory-dialog) .form-actions{background:var(--panel);padding:13px 0;position:sticky;bottom:0;border-top:1px solid var(--border)}
+#settings-dialog .tree-help{margin:8px 0 18px}
+.settings-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 16px}
+.settings-grid select{width:100%;max-width:100%}
+.settings-grid .setting-switch,.settings-list label{display:flex;gap:9px;align-items:center;color:var(--text);font-size:13px}
+.settings-grid .setting-switch{align-self:end;padding-bottom:7px}
+.settings-list{border-block:1px solid var(--border);padding-top:14px}
+.settings-list label{align-items:flex-start;cursor:pointer}
+.settings-list label span{color:var(--text)}
+.settings-list small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+.settings-list input,.setting-switch input{flex:none;margin:3px 0 0}
+#library-shelf{margin:13px 0}
+#ref-search{width:100%;margin-top:10px}
+#ref-results{max-height:205px;overflow:auto}
+#ai-preferences{padding:4px 7px;font-size:12px}
+.reply-tags{display:flex;gap:10px;color:var(--muted);font-size:12px;margin:9px 0;flex-wrap:wrap}
+.uncertain{color:var(--accent)}
+.reply-references{margin-top:12px;border-top:1px solid var(--border);padding:9px 0 0}
+#library-shelf summary,.reply-references summary{cursor:pointer;font-size:12px;color:#9fc7f5;font-weight:600}
+.reference{margin:7px 0;background:var(--terminal);padding:11px;border:1px solid var(--border);border-radius:6px;line-height:1.45;font-size:12px}
+.reference p{color:var(--muted);margin:5px 0}
+.reference small,.reply-metrics{color:var(--muted);font-size:11px}
+.reference button{padding:3px 6px;font-size:11px}
+.reply-metrics{margin-top:9px;font-family:var(--mono);line-height:1.6}
+#ai-stream{color:var(--muted);padding:7px}
+#memory-dialog .memory-options label {min-width:0}

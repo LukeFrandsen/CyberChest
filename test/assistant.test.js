@@ -57,11 +57,11 @@ test('stopped, truncated and failed streams cannot yield complete answers',async
   await assert.rejects(ai.readChat(stream([Buffer.from('{"error":"out of memory"}')]),{}),/out of memory/);
   await assert.rejects(ai.readChat(stream([Buffer.from('invalid')]),{signal:AbortSignal.abort()}),{name:'AbortError'});
 });
-test('wireless membership evidence check avoids inferring a client count from reachability',()=>{
+test('wireless membership evidence is grounded without supplying a scripted reply',()=>{
   const m=user('Only 20 reachable hosts. Is that the total?');
-  assert.match(ai.evidenceCheck(m,{goal:'Count wireless clients on my own router'}),/cannot give you/);
-  assert.equal(ai.evidenceCheck(m,{goal:'Review disk space'}),'');
-  assert.equal(ai.evidenceCheck(user('Explain DHCP leases'),{goal:'Count Wi-Fi clients'}),'');
+  const prompt=ai.requestMessages([m],'system',{goal:'Count wireless clients on my own router'});
+  assert.match(prompt.at(-1).content,/cannot establish wireless membership/);
+  assert.deepEqual(require('../src/investigation').observations('Explain DHCP leases'),[]);
 });
 test('bounded aggregate evidence summaries label source and missing totals',()=>{
   assert.match(evidence.savedSummary('progress 13%'),/unverified/);
@@ -81,8 +81,8 @@ test('unsafe Homebrew advice is suppressed before streaming and repeated prose i
   const result=await ai.readChat(stream(raw),{onDelta:d=>shown+=d,onFinish:r=>filtered=r.filtered});
   assert.equal(filtered,true);assert.equal(result,shown);assert.doesNotMatch(shown,/sudo/);
   assert.equal(result.split(line).length,2);
-  const guidance=ai.evidenceCheck(user('zsh: command not found: example'),{});
-  assert.match(guidance,/does not indicate/);
+  const guidance=require('../src/investigation').observations('zsh: command not found: example');
+  assert.match(guidance[0],/Administrator access is not established/);
 });
 test('journal requests omit unrelated tool details and keep the actual save control',()=>{
   const context={activeTab:'notes',memory:{goal:'Document a setting'}};

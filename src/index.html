@@ -32,8 +32,8 @@
 <header class="workspace-header"><div><p class="eyebrow">LOCAL ASSISTANT</p><h2>CyberChest AI</h2><p>Local chat, screenshots, and approved cybersecurity actions.</p></div><span hidden class="project-chip current-project-chip">No project</span></header>
 <div class="ai-actions"><button id="ai-setup" class="secondary small">Tools &amp; setup</button><button class="chrome" id="ai-expand" title="Open full AI workspace" aria-label="Expand AI">↗</button><button class="chrome" id="ai-close" aria-label="Close inspector">×</button></div><div class="ai-shell card"><div class="ai-toolbar"><label for="ai-model">Model</label><select id="ai-model" aria-label="Local AI model"><option value="">Connect to Ollama</option></select><button class="secondary small" id="ai-refresh">Refresh</button><button class="secondary small" id="ai-clear">New chat</button><span id="ai-status" role="status"></span></div>
 <div class="investigation">
-<button id="memory-open" aria-label="Edit investigation goal and memory" title="Edit investigation goal and memory" disabled><strong>Goal</strong><span id="memory-goal">Set a goal…</span></button>
-<select id="reply-style" aria-label="Response style" title="Response style" disabled><option value="quick">Quick</option><option value="guided" selected>Guided</option><option value="technical">Technical</option></select>
+<button type="button" id="memory-open" aria-label="Edit investigation goal and memory" title="Edit investigation goal and memory" disabled><strong>Goal</strong><span id="memory-goal">Set a goal…</span></button>
+<button id="ai-preferences" disabled class="secondary small" aria-label="AI settings" title="AI settings">Settings</button><select id="reply-style" aria-label="Response style" title="Response style" disabled><option value="quick">Quick</option><option value="guided" selected>Guided</option><option value="technical">Technical</option></select>
 </div>
 <div class="agent-toolbar"><label for="agent-mode">Mode</label><select id="agent-mode" aria-label="Agent permission mode"><option value="assistant">Assistant · chat only</option><option value="read-only">Read-only agent</option><option value="interactive">Interactive agent</option></select><button id="agent-folder" class="secondary small" disabled>Choose folder</button><button id="agent-revoke" class="secondary small" disabled>Revoke folder</button><span id="agent-scope" class="agent-scope">No folder access</span></div>
 <div id="ai-messages" class="ai-messages" aria-live="polite"><div class="ai-empty">Ask about a CyberChest tool, paste a screenshot, or share selected output from your workspace.</div></div>
@@ -50,12 +50,36 @@
 <aside id="inspector" aria-label="AI inspector" hidden></aside>
 <footer class="work-status"><span id="active-project-label">No project selected</span><span id="work-scope"></span><span id="work-process"></span><span id="model-indicator"></span><span id="agent-indicator">Chat only</span></footer>
 </div>
-<dialog id="memory-dialog" aria-labelledby="memory-title">
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+<form id="settings-form">
+<div class="dialog-heading"><h2 id="settings-title">AI settings</h2><button type="button" data-dismiss class="icon-button" aria-label="Close AI settings">×</button></div>
+<p class="tree-help">Applies to this project chat. Your approval is still required for every agent action.</p>
+<div class="settings-grid">
+<label>Local model<select id="pref-model"></select></label>
+<label>Context window<select id="pref-contextSize"><option value="8192">8K · Extended</option><option value="4096">4K · Lower memory</option></select></label>
+<label>Response style<select id="pref-style"><option value="quick">Quick</option><option value="guided">Guided</option><option value="technical">Technical</option></select></label>
+<label>Experience<select id="pref-level"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+<label>Response length<select id="pref-length"><option value="short">Short</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select></label>
+<label class="setting-switch"><input id="pref-define" type="checkbox">Explain technical terms</label>
+</div>
+<div class="settings-list">
+<label><input id="pref-remember" type="checkbox"><span>Use project memory<small>Include prior messages, constraints and findings. Turning this off keeps saved chat on disk.</small></span></label>
+<label><input id="pref-retrieve" type="checkbox"><span>Search local references<small>Supply relevant excerpts from the bundled library. No web requests.</small></span></label>
+<label><input id="pref-sources" type="checkbox"><span>Show references under replies</span></label>
+<label><input id="pref-metrics" type="checkbox"><span>Show performance<small>Record timing, token usage and reported model size when available.</small></span></label>
+</div>
+<details id="library-shelf"><summary>Browse local references</summary><input type="search" id="ref-search" aria-label="Search references" placeholder="Search by topic…"><div id="ref-results"></div></details>
+<div class="form-actions"><button type="button" data-dismiss class="secondary">Cancel</button><button type="submit" class="primary">Save settings</button></div>
+</form></dialog>
+<dialog id="memory-dialog"  aria-labelledby="memory-title">
 <form id="memory-form">
 <div class="dialog-heading"><h2 id="memory-title">Investigation</h2><button type="button" data-dismiss class="icon-button" aria-label="Close investigation">×</button></div>
-<p class="tree-help">Saved with this chat on your Mac. Each reply uses these notes, recent topics and the current message. Leave out passwords and private keys.</p>
+<p class="tree-help">Saved on this Mac. Review any automatically noted constraints and attempts. Keep passwords and keys out of chat.</p>
 <label>Goal<input id="goal-input" maxlength="260" placeholder="What are you trying to establish?"></label>
-<label>Confirmed findings and environment<textarea id="memory-notes" rows="3" maxlength="600" placeholder="Add facts you want the assistant to remember"></textarea></label>
+<label>Environment<input id="memory-environment" maxlength="300" placeholder="Device, operating system and tool versions"></label>
+<label>Confirmed findings<textarea id="memory-notes" rows="3" maxlength="600" placeholder="Add facts you want the assistant to remember"></textarea></label>
+<label>Constraints<textarea id="memory-constraints" rows="2" maxlength="420" placeholder="Unavailable access, resources or permissions"></textarea></label>
+<label>Previous attempts and corrections<textarea id="memory-attempts" rows="2" maxlength="520" placeholder="What you tried and what happened"></textarea></label>
 <label>Still needed<input id="memory-next" maxlength="250"></label>
 <div class="memory-options"><label>Status<select id="memory-status"><option>In progress</option><option>Waiting for evidence</option><option>Resolved</option></select></label>
 <label>Context<select id="memory-size"><option value="8192">8K · Extended</option><option value="4096">4K · Lower memory</option></select></label></div>
@@ -82,4 +106,4 @@
 <label>Type the project name to confirm<input id="delete-project-confirmation" autocomplete="off" required></label>
 <p id="delete-project-error" class="error" role="alert"></p><div class="form-actions"><button value="cancel" type="button" data-dismiss class="secondary">Cancel</button><button id="export-delete-project" value="export" class="secondary" disabled>Export, then delete</button><button id="confirm-delete-project" value="delete" class="danger secondary" disabled>Delete project</button></div>
 </form></dialog>
-<dialog id="image-dialog"><div class="dialog-heading"><h2>Screenshot</h2><button id="close-image-dialog" class="chrome" aria-label="Close screenshot">×</button></div><img id="large-image" alt="Enlarged screenshot"></dialog><script src="../node_modules/@xterm/xterm/lib/xterm.js"></script><script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script><script src="tools.js"></script><script src="renderer.js"></script><script src="wireshark-renderer.js"></script><script src="../node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script><script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script><script src="assistant.js"></script><script src="ai-renderer.js"></script><script src="workbench.js"></script></body></html>
+<dialog id="image-dialog"><div class="dialog-heading"><h2>Screenshot</h2><button id="close-image-dialog" class="chrome" aria-label="Close screenshot">×</button></div><img id="large-image" alt="Enlarged screenshot"></dialog><script src="../node_modules/@xterm/xterm/lib/xterm.js"></script><script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script><script src="tools.js"></script><script src="renderer.js"></script><script src="wireshark-renderer.js"></script><script src="../node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script><script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script><script src="investigation.js"></script><script src="assistant.js"></script><script src="ai-renderer.js"></script><script src="workbench.js"></script></body></html>

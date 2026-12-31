@@ -743,7 +743,7 @@ ipcMain.handle("ai:history-read", async (event, projectId) => {
   trusted(event);
   try {
     const file = await historyFile(projectId);
-    let stat; try { stat = await fs.lstat(file); } catch (error) { if (error.code === "ENOENT") return { ok: true, messages: [] }; throw error; }
+    let stat; try { stat = await fs.lstat(file); } catch (error) { if (error.code === "ENOENT") return { ok: true, messages: [], memory: localAI.preferences({contextSize: os.totalmem()<=8*1024**3?4096:8192}) }; throw error; }
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 32 * 1024 * 1024) throw Error("Invalid saved chat file.");
     return { ok: true, ...localAI.conversation(await readJson(file, [])) };
   } catch (error) { return { ok: false, error: error.message }; }
@@ -904,15 +904,15 @@ ipcMain.handle("ai:chat", async (event, input) => {
   try {
     const project = input?.projectId ? (await loadProject(input.projectId)).metadata : null;
     const [nmap, tshark] = await Promise.all([detectNmap().then(() => true, () => false), capture.detect().then(() => true, () => false)]);
-    let incomplete = false, checked = false, filtered = false;
+    let incomplete = false, checked = false, filtered = false, meta;
     const requestId = input?.requestId;
     const content = await localAI.chat({
-      onDelta: delta => {
+      onProgress: progress => {
         if (!controller.signal.aborted && typeof requestId === 'string' && requestId.length <= 64 && !event.sender.isDestroyed()) {
-          event.sender.send('ai:delta', { requestId, delta });
+          event.sender.send('ai:progress', { requestId, ...progress });
         }
       },
-      onFinish: result => { incomplete = result.incomplete; checked = !!result.checked; filtered = !!result.filtered; },
+      onFinish: result => { meta=result.meta; incomplete = result.incomplete; checked = !!result.checked; filtered = !!result.filtered; },
       model: input?.model, messages: input?.messages, signal: controller.signal,
       context: { memory: localAI.preferences(input?.memory), version: app.getVersion(), platform: process.platform, project, activeTab: input?.activeTab, nmap, tshark, agent: state.projectId === (input?.projectId || "") ? state : null }
     });
@@ -922,7 +922,7 @@ ipcMain.handle("ai:chat", async (event, input) => {
       try { proposal = agent.propose(content, project?.target || "", state.revision); }
       catch (error) { proposalError = error.message; }
     }
-    return { ok: true, content, incomplete, checked, proposal, proposalError };
+    return { ok: true, content, incomplete, checked, meta, proposal, proposalError };
   } catch (error) { return { ok: false, error: controller.signal.aborted ? "AI request stopped or timed out." : error.message }; }
   finally { clearTimeout(timeout); if (aiController === controller) aiController = null; }
 });

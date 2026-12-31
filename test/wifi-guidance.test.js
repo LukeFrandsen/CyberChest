@@ -1,52 +1,39 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const { chat, readChat, requestMessages, evidenceCheck }=require('../local-ai');
+const { chat, readChat, requestMessages }=require('../local-ai');
 const { randomTargets }=require('../src/assistant');
 const { parseCommand }=require('../nmap-command');
 const user=content=>({role:'user',content,images:[]});
 const assistant=content=>({role:'assistant',content,images:[]});
-const goal='what command do i use to look for other phones or computers that are connected to the wifi. what do i have to do to find out the information';
-const model='test-local';
-async function ask(messages, memory={goal}) {
-  let checked;
-  const answer=await chat({model,messages,context:{memory,platform:'darwin',agent:{mode:'interactive'}},onFinish:state=>checked=state.checked},
-    async url=>{
-      assert.ok(url.endsWith('/api/tags'),'Unexpected generation');
-      return {ok:true,json:async()=>({models:[{name:model,size:42}]})};
-    });
-  assert.equal(checked,true);
-  return answer;
+const goal='Which devices are connected to my Wi-Fi?';
+const model='local-fixture';
+async function ask(messages, memory={goal}){
+  let calls=0,prompt;
+  const answer=await chat({model,messages,context:{memory,platform:'darwin'}},async(url,opts)=>{
+    if(url.endsWith('/api/tags'))return {ok:true,json:async()=>({models:[{name:model,size:42}]})};
+    calls++;prompt=JSON.parse(opts.body).messages;
+    return {ok:true,json:async()=>({done:true,message:{content:'Generated reply from fixture'}})};
+  });
+  assert.equal(calls,1);
+  assert.equal(answer,'Generated reply from fixture');
+  return prompt;
 }
-test('Wi-Fi inventory works before any evidence, including informal follow-up wording',async()=>{
-  const first=await ask([user(goal)],{});
-  assert.match(first,/Connected devices/);
-  assert.doesNotMatch(first,/nmap|en0|wlan0|sudo/i);
-  assert.match(await ask([user('find all the devices connected to the Wi-Fi')],{}),/Online/);
-  const messages=[user(goal),assistant(first)];
-  assert.match(await ask([...messages,user('how do i find those out?')]),/router brand/);
-  assert.match(await ask([...messages,user('what the command to find out all the connections?')]),/router brand/);
+test('ordinary Wi-Fi questions reach the model with local facts, not canned answers',async()=>{
+  const first=await ask([user(goal)]);
+  assert.match(first[0].content,/Radio channels/);
+  const follow=await ask([user(goal),assistant('I need more evidence.'),user('How do I know?')]);
+  assert.match(follow.at(-1).content,/How do I know/);
 });
-test('a missing Mac adapter gets a concrete local step rather than an invented name',async()=>{
-  const old=[user(goal),assistant('Replace the interface with en0 or wlan0.')];
-  for(const text of ['how do i find those out?','which interface do i use?','is it not ifconfig?']){
-    const response=await ask([...old,user(text)]);
-    assert.match(response,/networksetup -listallhardwareports/);
-    assert.match(response,/Device/);
-    assert.match(response,/Connected devices/);
-    assert.doesNotMatch(response,/\ben0\b|wlan0|sudo|nmap/i);
-  }
-  const question=user('how do i find my wifi interface?');
-  const answer=await ask([question]);
-  const follow=await ask([question,assistant(answer),user('where do i find that?')]);
-  assert.notEqual(follow,answer);
-  assert.match(follow,/System Settings/);
+test('pasted Mac hardware listing is interpreted with the current goal',async()=>{
+  const response=await ask([user('Hardware Port: Wi-Fi\nDevice: en7\nWhich is the adapter?')]);
+  assert.match(response.at(-1).content,/hardware entry names en7/);
+  assert.match(response.at(-1).content,/Which devices/);
 });
-test('unrelated follow-ups, different platforms, and screenshots keep their normal route',()=>{
-  for(const q of ['how do i save journal entries?','what does this error mean?','how do i find the export button?','what about DHCP?']){
-    assert.equal(evidenceCheck(user(q),{goal},[],'darwin'),'');
-  }
-  assert.equal(evidenceCheck(user('how do i find my wifi interface?'),{goal},[],'linux'),'');
-  assert.equal(evidenceCheck({...user(goal),images:['attachment']},{goal},[],'darwin'),'');
+test('unrelated questions and unavailable steps do not trigger canned answers',async()=>{
+  const prompt=await ask([user('How do I save my notes?')]);
+  assert.match(prompt[0].content,/Save note/);
+  const limited=await ask([user('What can be confirmed?')],{constraints:'I cannot access the router.'});
+  assert.match(limited[0].content,/Router access is unavailable/);
 });
 test('random destination arguments are rejected before normal or privileged handoff',()=>{
   for(const raw of ['-iR 100','-iR100','"-iR" 100',"'example' '-iR' 10"]){

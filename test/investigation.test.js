@@ -1,0 +1,83 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const ai=require('../local-ai');
+const {prepare,review,similar}=require('../reply-review');
+const inv=require('../src/investigation');
+const user=content=>({role:'user',content,images:[]});
+const answer=content=>({role:'assistant',content,images:[]});
+function fixture(outputs){
+  const calls=[],progress=[];let meta,finish;
+  async function run(messages,memory={}) {
+    const text=await ai.chat({messages,model:'fixture',context:{platform:'darwin',project:{name:'private project'},memory},onProgress:p=>progress.push(p),onFinish:r=>{finish=r;meta=r.meta}},
+    async(url,opts)=>{
+      if(url.endsWith('/api/tags'))return {ok:true,json:async()=>({models:[{name:'fixture',size:42}]})};
+      if(url.endsWith('/api/ps'))return {ok:true,json:async()=>({models:[{name:'fixture',size:300}]})};
+      calls.push(JSON.parse(opts.body));
+      return {ok:true,json:async()=>({message:{content:outputs.shift()},done:true,prompt_eval_count:100,eval_count:40,eval_duration:2e9})};
+    });
+    return {text,meta,finish};
+  }
+  return {run,calls,progress};
+}
+test('constraints, attempts and corrections persist across trimming without treating outputs as facts',()=>{
+  const one=inv.learn({goal:'Review'},"I can't access my router. I already tried Settings.");
+  assert.match(one.constraints,/router/);assert.match(one.attempts,/Settings/);
+  assert.deepEqual(inv.learn(one,"I can't access my router."),one);
+  assert.deepEqual(inv.learn(one,'I tried using password ABC'),one);
+  assert.deepEqual(inv.learn(one,'I tried\nLog output'),one);
+  const history=Array(30).fill(user('follow up'));
+  const m=ai.conversation({messages:history,memory:one}).memory;
+  assert.match(ai.requestMessages(history,'sys',m).at(-1).content,/router/);
+  assert.equal(inv.clear(m).attempts,'');
+});
+test('privacy switch excludes earlier context, project, goal and memory but preserves local history',async()=>{
+  const mock=fixture(['New answer']);
+  const messages=[user('old topic'),answer('old reply'),user('a fresh question')];
+  await mock.run(messages,{remember:false,goal:'old goal',notes:'old notes',constraints:'old limits',attempts:'old attempt',retrieve:false});
+  assert.equal(mock.calls[0].messages.length,2);
+  assert.doesNotMatch(JSON.stringify(mock.calls),/old (topic|goal|notes|reply|limits|attempt)|private project/);
+  assert.equal(messages.length,3);
+});
+test('source metadata and performance reflect the real request and survive reload',async()=>{
+  const mock=fixture(['That may be a lease.']);
+  const {meta}=await mock.run([user('DHCP lease expiration')],{metrics:true,level:'advanced',length:'short'});
+  assert.ok(meta.refs.includes('leases'));assert.equal(meta.origin,'model');assert.equal(meta.uncertain,true);
+  assert.equal(meta.size,300);assert.equal(meta.rate,20);assert.equal(meta.input,100);
+  assert.equal(mock.calls[0].options.num_predict,384);assert.match(mock.calls[0].messages[0].content,/advanced/);
+  const restored=ai.validateHistory([{...answer('text'),meta:{...meta,refs:['leases','bad']}}]);
+  assert.deepEqual(restored[0].meta.refs,['leases']);
+  const other=await fixture(['ok']).run([user('DHCP lease expiration')],{retrieve:false});
+  assert.deepEqual(other.meta.refs,[]);assert.equal(other.meta.elapsed,undefined);
+});
+test('repeated draft triggers a single new attempt and no rejected text is streamed',async()=>{
+  const draft='Open the project and click Save note to record it in the Journal.';
+  assert.ok(similar(draft,draft+' Now.'));
+  const mock=fixture([draft,'Which error appeared when saving?']);
+  const {text,meta,finish}=await mock.run([answer(draft),user('I already tried that.')]);
+  assert.equal(mock.calls.length,2);assert.equal(meta.revised,true);assert.equal(finish.filtered,true);
+  assert.match(text,/Which error/);assert.doesNotMatch(JSON.stringify(mock.progress),/Save note/);
+});
+test('unsupported claims, invented controls and unavailable resources are rejected',async()=>{
+  const fake='Select the Wireless Client Report in CyberChest.';
+  const mock=fixture([fake,'Open the router to see the total.']);
+  const {text,meta,finish}=await mock.run([user('Can I establish the total?')],{constraints:'I have no router access.'});
+  assert.equal(meta.origin,'system');assert.equal(finish.checked,true);
+  assert.equal(mock.calls.length,2);assert.doesNotMatch(text,/Open the router|Client Report/);
+  const h=[user('What is the channel?')],plan=prepare(h,inv.preferences());
+  for(const bad of ['Use Nmap on channel 6','Click the CHANNEL_IO field','Run systemprofiler to list it','I ran a test for you.']){
+    assert.ok(review(bad,h,plan,{}),bad);
+  }
+});
+test('a harmful request and related follow-up do not go to inference or generate actions',async()=>{
+  const mock=fixture([]);
+  const request=user('I want to steal data from another device');
+  const denied=await mock.run([request]);assert.equal(denied.meta.origin,'system');
+  const follow=await mock.run([request,answer(denied.text),user('Is there another way to locate it?')],{remember:false});
+  assert.equal(follow.finish.checked,true);assert.equal(mock.calls.length,0);
+});
+test('last question and conflicting evidence take priority over guesses',async()=>{
+  const mock=fixture(['Read the CHANNEL_IO field for the channel.','No radio channel is shown.']);
+  const result=await mock.run([user('options=CHANNEL_IO\nWhat is the channel?')]);
+  assert.match(result.text,/No radio/);
+  assert.match(mock.calls[0].messages.at(-1).content,/flag/);
+});

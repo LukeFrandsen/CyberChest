@@ -3,16 +3,19 @@
   const imageLimit = 6 * 1024 * 1024;
   const defaultModel = 'huihui_ai/qwen3.5-abliterated:4B';
   let chatProject = null, history = [], attachment = '', busy = false, historyReady = false, statusReady = false, generation = 0, noteGeneration = 0, sourceTab = 'ai', historyLoading = null;
-  const blank = () => ({goal:'',notes:'',next:'',status:'In progress',style:'guided',contextSize:8192});
+  const investigation=window.CCInvestigation;
+  const blank=()=>investigation.preferences();
   let memory = blank(), stream = null;
   function syncMemory() {
-    el('memory-goal').textContent=memory.goal || 'Set a goal…';
+    el('memory-goal').textContent=memory.remember?(memory.goal || 'Set a goal…'):'Memory off';
     el('memory-open').title=memory.goal || 'Edit investigation goal and memory';
     el('reply-style').value=memory.style;
+    if(memory.model&&Array.from(el('ai-model').options).some(o=>o.value===memory.model))el('ai-model').value=memory.model;
   }
   el('memory-open').onclick=()=>{
     el('goal-input').value=memory.goal;
     el('memory-notes').value=memory.notes;
+    for(const k of ['environment','attempts','constraints'])el('memory-'+k).value=memory[k];
     el('memory-next').value=memory.next;
     el('memory-status').value=memory.status;
     el('memory-size').value=String(memory.contextSize);
@@ -25,26 +28,80 @@
     if(!historyReady||busy)return;
     memory={...memory,goal:el('goal-input').value.trim(),notes:el('memory-notes').value.trim(),
       next:el('memory-next').value.trim(),status:el('memory-status').value,contextSize:Number(el('memory-size').value)};
+    for(const k of ['environment','attempts','constraints'])memory[k]=el('memory-'+k).value.trim();
     syncMemory();el('memory-dialog').close();
     await persist(chatProject,history);
   };
   el('reply-style').onchange=()=>{
     memory.style=el('reply-style').value;persist(chatProject,history);
   };
-  api.onAIDelta(({requestId,delta})=>{
-    if(!busy || stream?.id!==requestId)return;
-    const request=stream;
-    request.text+=delta;
-    if(request.frame)return;
-    request.frame=requestAnimationFrame(()=>{
-      request.frame=0;
-      if(stream!==request)return;
-      const box=el('ai-messages'), node=el('ai-stream');
-      if(!node)return;
-      const bottom=box.scrollHeight-box.scrollTop-box.clientHeight<42;
-      node.textContent=request.text;
-      if(bottom)box.scrollTop=box.scrollHeight;
-    });
+  const switches=['remember','retrieve','sources','metrics','define'];
+  const choices=['style','level','length','model','contextSize'];
+  function reference(parent,card){
+    const item=element('div','reference');
+    item.append(element('strong','',card.title),element('p','',card.body));
+    if(card.url){
+      const copy=button('Copy source URL',async()=>{await api.copyText(card.url);copy.textContent='Copied';});
+      copy.title=card.url;
+      item.append(element('small','',new URL(card.url).hostname+' '),copy);
+    }
+    parent.append(item);
+  }
+  function searchShelf(){
+    const dest=el('ref-results');dest.replaceChildren();
+    const query=el('ref-search').value.toLowerCase().trim();
+    for(const card of investigation.cards)if([card.title,card.terms,card.body].join(' ').toLowerCase().includes(query))reference(dest,card);
+    if(!dest.childElementCount)dest.textContent='No matching references.';
+  }
+  el('ref-search').oninput=searchShelf;
+  el('ai-preferences').onclick=()=>{
+    el('pref-model').replaceChildren(...Array.from(el('ai-model').options,o=>new Option(o.text,o.value)));
+    for(const key of switches)el('pref-'+key).checked=memory[key];
+    for(const key of choices)el('pref-'+key).value=key==='model'?el('ai-model').value:memory[key];
+    el('ref-search').value='';el('library-shelf').open=false;searchShelf();
+    el('settings-dialog').showModal();el('settings-dialog').scrollTop=0;
+  };
+  el('settings-form').onsubmit=async e=>{
+    e.preventDefault();
+    if(!historyReady||busy||agentBusy)return;
+    for(const key of switches)memory[key]=el('pref-'+key).checked;
+    for(const key of choices)memory[key]=el('pref-'+key).value;
+    memory.contextSize=Number(memory.contextSize);
+    memory=investigation.preferences(memory);
+    syncMemory();el('settings-dialog').close();renderHistory();
+    mark('Settings saved for this chat.');await persist(chatProject,history);
+  };
+  function detailsFor(section,meta) {
+    if(!meta)return;
+    const tags=element('div','reply-tags');
+    if(meta.uncertain)tags.append(element('span','uncertain','Includes uncertainty'));
+    if(meta.revised)tags.append(element('span','','Revised after review'));
+    if(tags.childElementCount)section.append(tags);
+    if(memory.sources&&meta.refs?.length){
+      const box=element('details','reply-references');
+      box.append(element('summary','','Local references supplied · '+meta.refs.length));
+      for(const id of meta.refs){
+        const card=investigation.cards.find(c=>c.id===id);
+        if(card)reference(box,card);
+      }
+      section.append(box);
+    }
+    if(memory.metrics&&Number.isFinite(meta.elapsed)){
+      const parts=[];
+      if(Number.isFinite(meta.first))parts.push('First token '+(meta.first/1000).toFixed(1)+'s');
+      parts.push('Total '+(meta.elapsed/1000).toFixed(1)+'s');
+      if(meta.rate)parts.push(meta.rate.toFixed(1)+' tokens/s');
+      if(meta.context&&meta.input)parts.push(meta.input+' / '+meta.context+' prompt tokens');
+      if(meta.output)parts.push(meta.output+' generated');
+      if(meta.size)parts.push((meta.size/1e9).toFixed(1)+' GB loaded');
+      if(meta.attemptCount>1)parts.push('Final pass usage · two passes timed');
+      section.append(element('div','reply-metrics',parts.join(' · ')));
+    }
+  }
+  api.onAIProgress(({requestId,stage,count})=>{
+    if(!busy||stream?.id!==requestId||stream.stopped)return;
+    const node=el('ai-stream');
+    if(node)node.textContent=(stage==='revising'?'Revising after review':'Drafting locally')+(count?' · '+count+' characters':'…');
   });
   function packetEvidence(){
     const rows=[...el('ws-packets').querySelectorAll('tr')].map(row=>[...row.cells].map(cell=>cell.textContent));
@@ -207,7 +264,7 @@
     el('ai-send').disabled = busy || agentBusy || !agentReady || !!pendingAction || !historyReady || !statusReady || !el('ai-model').value || (!el('ai-prompt').value.trim() && !attachment);
     el('ai-stop').disabled = !busy && !agentBusy;
     el('ai-clear').disabled = busy || agentBusy || !historyReady;
-    el('memory-open').disabled=el('reply-style').disabled=!historyReady||busy||agentBusy;
+    el('ai-preferences').disabled=el('memory-open').disabled=el('reply-style').disabled=!historyReady||busy||agentBusy;
     el('ai-model').disabled = busy;
     el('ai-add-image').disabled = busy || agentBusy;
     updateAgentControls();
@@ -229,7 +286,10 @@
     if (!history.length) container.append(element('div', 'ai-empty', 'Ask about a CyberChest tool, paste a screenshot, or share selected output from your workspace.'));
     history.forEach((message, index) => {
       const section = element('article', 'ai-message ' + message.role);
-      section.append(element('strong', 'ai-message-role', message.role === 'user' ? 'You' : 'CyberChest AI'));
+      const meta=message.meta;
+      const role=message.role==='user'?'You':meta?.origin==='system'?'CyberChest · System notice':
+        meta?.origin==='model'?'AI interpretation · '+meta.model:'Saved reply · source unavailable';
+      section.append(element('strong','ai-message-role',role));
       // Leave old files untouched. Do not offer Copy or Save on an unsafe
       // historical suggestion, even when opening a chat made before this fix.
       if(message.role==='assistant' && CCReply.randomTargets(message.content)){
@@ -246,9 +306,10 @@
         CCReply.render(section,message.content,async code=>{
           await api.copyText(code);mark('Code copied. Review before running.');
         });
+        detailsFor(section,meta);
         if(message.incomplete)section.append(element('p','reply-warning','Partial reply. The stream ended early or reached its limit. Ask a shorter follow-up before relying on this answer.'));
       }
-      if (message.role === 'assistant') {
+      if (message.role === 'assistant' && meta?.origin!=='system') {
         const actions = element('div', 'ai-message-actions');
         actions.append(button('Copy', async () => { await api.copyText(message.content); mark('Response copied.'); }),
           button('Save to journal', () => sendReplyToNote(index)));
@@ -265,7 +326,7 @@
     }
     if (agentBusy) container.append(element('div','ai-empty','Waiting for agent action…'));
     if (agentOutput || agentActionStatus) {
-      const card=element('section','agent-card');card.append(element('strong','','Agent result'),element('p','inline-status',agentActionStatus));
+      const card=element('section','agent-card');card.append(element('strong','','Agent result · approved action'),element('p','inline-status',agentActionStatus));
       if(agentOutput){
         card.append(element('pre','',agentOutput));
         const actions=element('div','ai-message-actions');
@@ -279,7 +340,7 @@
       container.append(card);
     }
     if (busy) {
-      const node=element('div','ai-text',stream?.text||'Waiting for local model…');
+      const node=element('div','ai-text','Waiting for local model…');
       node.id='ai-stream';node.setAttribute('aria-live','off');container.append(node);
     }
     container.scrollTop = container.scrollHeight;
@@ -296,7 +357,7 @@
     const id = activeProjectId || '';
     if (chatProject === id) return historyLoading || Promise.resolve();
     const version = ++generation, oldBusy = busy;
-    el('memory-dialog').close(); memory=blank();syncMemory();stream=null;
+    el('memory-dialog').close();el('settings-dialog').close(); memory=blank();syncMemory();stream=null;
     chatProject = id; historyReady = false; busy = false; agentReady=false; agentBusy=false; agentMode='assistant'; agentFolder=''; pendingAction=null; agentOutput=''; agentActionStatus=''; el('agent-mode').value='assistant'; history = []; attachment = ''; sourceTab = 'ai'; el('ai-prompt').value = '';
     renderAttachment(); renderHistory();
     historyLoading = (async () => {
@@ -328,7 +389,7 @@
       const models = result.models;
       if (!models.length) { el('ai-model').append(new Option('No downloaded model', '')); mark('Run the setup command in the sidebar, then Refresh.'); return; }
       for (const m of models) el('ai-model').append(new Option(m.name + ' (' + (m.size / 1e9).toFixed(1) + ' GB)', m.name));
-      const preferred = models.find(m => m.name === old) || models.find(m => m.name.toLowerCase() === defaultModel.toLowerCase()) || models.find(m => m.name.startsWith('cyber-assistant-4b')) || models[0];
+      const preferred = models.find(m=>m.name===memory.model) || models.find(m => m.name === old) || models.find(m => m.name.toLowerCase() === defaultModel.toLowerCase()) || models.find(m => m.name.startsWith('cyber-assistant-4b')) || models[0];
       el('ai-model').value = preferred.name; statusReady = true; mark('Connected locally. One screenshot per message.');
     } catch (error) { mark(error.message); }
     finally { updateControls(); }
@@ -339,11 +400,14 @@
     const version=generation;
     if(pendingAction) await api.agentDecline(pendingAction.token).catch(()=>{});
     if(version!==generation)return;
-    memory={...blank(),style:memory.style,contextSize:memory.contextSize};syncMemory();
+    memory=investigation.clear(memory);syncMemory();
     pendingAction=null; agentOutput=''; agentActionStatus=''; history = []; attachment = ''; el('ai-prompt').value = ''; renderAttachment(); renderHistory(); await persist(chatProject, []);
   });
   el('ai-prompt').addEventListener('input', updateControls);
-  el('ai-model').addEventListener('change', updateControls);
+  el('ai-model').addEventListener('change',()=>{
+    if(historyReady){memory.model=el('ai-model').value;persist(chatProject,history);}
+    updateControls();
+  });
   el('ai-add-image').addEventListener('click', () => el('ai-image-input').click());
   el('ai-image-input').addEventListener('change', event => { const file = event.target.files[0]; event.target.value = ''; if (file) attach(file); });
   el('ai-prompt').addEventListener('paste', event => { const files = pasteFiles(event); if (files.length) { event.preventDefault(); attach(files[0]); } });
@@ -359,8 +423,12 @@
     const id = chatProject || '', version = generation;
     const content = el('ai-prompt').value.trim();
     if (content.length > 40000) { mark('Select a shorter excerpt (up to 40,000 characters).'); return; }
-    if(!history.length&&!memory.goal) { memory.goal=CCReply.goalFrom(content);syncMemory(); }
-    stream={id:crypto.randomUUID(),text:'',stopped:false};
+    if(memory.remember&&!history.length&&!memory.goal) memory.goal=CCReply.goalFrom(content);
+    const before=memory;
+    memory=investigation.learn(memory,content);
+    const noted=before.constraints!==memory.constraints||before.attempts!==memory.attempts;
+    syncMemory();
+    stream={id:crypto.randomUUID(),stopped:false};
     const message = { role: 'user', content: content || 'Explain this screenshot.', images: attachment ? [attachment] : [] };
     const model = el('ai-model').value, tab = sourceTab;
     agentOutput=''; agentActionStatus=''; history.push(message); trimHistory(); attachment = ''; el('ai-prompt').value = ''; busy = true;
@@ -373,17 +441,13 @@
       const result = await api.aiChat({ projectId:id,model,messages:history.slice(),activeTab:tab,memory:{...memory},requestId:stream.id });
       if(version!==generation)return;
       if(!result.ok || stream.stopped) {
-        if(stream.text){
-          history.push({role:'assistant',content:stream.text,incomplete:true,images:[]});trimHistory();
-          await persist(id,history);
-        }
         if(version===generation)mark(stream.stopped?'Stopped.':result.error);
         return;
       }
       pendingAction=result.proposal||null;
-      history.push({role:'assistant',content:result.content,incomplete:result.incomplete,images:[]});trimHistory();
+      history.push({role:'assistant',content:result.content,incomplete:result.incomplete,meta:result.meta,images:[]});trimHistory();
       mark(result.proposalError || (pendingAction ? 'Review the proposed agent action below.' :
-        result.checked ? 'CyberChest evidence check · local guidance' : result.incomplete ? 'Reply incomplete.' : 'Response ready. Verify technical findings.'));
+        result.checked ? 'System notice · no action taken.' : result.incomplete ? 'Reply incomplete.' : noted ? 'Memory updated · review under Goal.' : 'Response ready. Verify technical findings.'));
       await persist(id,history.slice());
     } catch(error){if(version===generation)mark(error.message);}
     finally {

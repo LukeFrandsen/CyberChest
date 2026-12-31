@@ -33,11 +33,17 @@ module.exports=async function({win,main,evaluate,rpc,delay}) {
     const wait=async (fn,msg)=>{for(let i=0;i<180;i++){if(fn())return;await new Promise(r=>setTimeout(r,30))}throw Error(msg+' '+byId('ai-status').textContent)};
     if(byId('palette').open)throw Error('Escape failed');
     switchTool('ai');await wait(()=>!byId('memory-open').disabled,'Memory unavailable');
-    byId('memory-open').click();byId('goal-input').value='Check saved evidence';byId('memory-form').requestSubmit();
+    byId('ai-preferences').click();
+    if(!byId('settings-dialog').open||byId('pref-model').options.length===0)throw Error('Settings not ready');
+    byId('pref-contextSize').value='8192';byId('pref-level').value='beginner';byId('pref-metrics').checked=true;
+    byId('library-shelf').open=true;byId('ref-search').value='DHCP';byId('ref-search').dispatchEvent(new Event('input'));
+    if(!byId('ref-results').textContent.includes('2131'))throw Error('Reference search failed');
+    byId('settings-form').requestSubmit();
+    byId('memory-open').click();byId('memory-constraints').value='No router access';byId('goal-input').value='Check saved evidence';byId('memory-form').requestSubmit();
     byId('reply-style').value='technical';byId('reply-style').dispatchEvent(new Event('change'));
-    const prompt=byId('ai-prompt');prompt.value='What has been recorded?';prompt.dispatchEvent(new Event('input'));
+    const prompt=byId('ai-prompt');prompt.value='What evidence has been recorded?';prompt.dispatchEvent(new Event('input'));
     byId('ai-form').requestSubmit();
-    await wait(()=>byId('ai-stream')?.textContent.includes('Evidence review'),'No streamed reply');
+    await wait(()=>byId('ai-stream')?.textContent.includes('Drafting locally'),'No generation progress');
     await wait(()=>document.querySelector('.ai-message.assistant table'),'No Markdown table');
     const answer=document.querySelector('.ai-message.assistant:last-child');
     for(const sel of ['h2','strong','ol','table td','.reply-warning','details summary','code.hljs','button']){
@@ -45,9 +51,18 @@ module.exports=async function({win,main,evaluate,rpc,delay}) {
     }
     if(answer.querySelector('img,script,a'))throw Error('Unsafe Markdown');
     const saved=await api.aiHistoryRead(activeProjectId);
+    if(saved.memory?.level!=='beginner'||saved.memory.constraints!=='No router access'||!saved.memory.metrics)throw Error('Settings not saved');
+    if(!answer.querySelector('.reply-metrics')||!answer.querySelector('.reply-references')||!answer.textContent.includes('AI interpretation'))throw Error('Missing provenance');
     if(saved.memory?.goal!=='Check saved evidence'||saved.memory?.style!=='technical')throw Error('Memory not persisted');
     return true;
   })()`);
+  const fs=require('node:fs/promises'),path=require('node:path');
+  for(const [id,file] of [['ai-preferences','ai-settings'],['memory-open','investigation']]){
+    await ui("byId('"+id+"').click();true");await delay(180);
+    const image=await rpc(win,'Page.captureScreenshot',{format:'png'});
+    await fs.writeFile(path.join(__dirname,'../test-results',file+'.png'),Buffer.from(image.data,'base64'));
+    await ui("document.querySelector('dialog[open]').close();true");
+  }
   if(process.env.GITHUB_ACTIONS){
     await app(`(()=>{
       const {Menu,clipboard}=process.mainModule.require('electron');
