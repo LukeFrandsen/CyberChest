@@ -3,19 +3,18 @@
 A local cybersecurity workspace with a persistent terminal, read-only file browser,
 Nmap scanner, packet capture viewer, projects, Markdown journal and a local AI assistant with approved agent tools.
 
-## Download CyberChest 1.6.0 (Apple Silicon preview)
+## Download CyberChest 1.7.0 (Apple Silicon preview)
 
-[Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.6.0/CyberChest-1.6.0-arm64.dmg)
+[Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.7.0/CyberChest-1.7.0-arm64.dmg)
 
-[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.6.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/runs/52873650164)
+[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.7.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/workflows/macos-release.yml)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
 from Applications. Projects, notes, chats and separately downloaded Ollama model
 weights are retained. New users can run the bundled one-command setup below.
 
-The 1.6.0 preview has a verified ad-hoc code signature and passed a packaged AI
-desktop smoke test, but is not Developer ID signed or Apple-notarized. Gatekeeper
+The preview workflow verifies the ad-hoc code signature and runs a packaged desktop test before publishing. This preview lacks Developer ID signing and Apple notarization. Gatekeeper
 may ask you to approve this specific trusted, verified application in Privacy &
 Security. Do not disable Gatekeeper or override a damaged-app warning.
 
@@ -170,7 +169,7 @@ permanently erase them or free their disk space until you empty Trash. To recove
 move the project folder from Trash back to the projects location shown in the
 app, then restart CyberChest.
 
-## CyberChest 1.6.0 preview
+## CyberChest 1.7.0 preview
 
 ### One-command macOS setup
 
@@ -191,14 +190,14 @@ Node.js 22+, `npm ci` and `npm start`.
 
 ### AI Assistant
 
-![AI Assistant showing the investigation goal, a formatted table and numbered steps in a disposable project](docs/assistant-1.6.png)
+![AI Assistant showing the investigation goal, a formatted table and numbered steps in a disposable project](docs/assistant-1.7.png)
 
 *Desktop test using a simulated local model response.*
 
 Select a project (optional), open AI Assistant, click Refresh, and choose a local
 model. The selected project has a separate saved chat; without a project a private
 app-local chat file is used. Chat and screenshots are saved on disk in cleartext;
-use New chat to clear that history. The chat sends the current app capabilities,
+use New chat to clear that history. By default, chat sends the current app capabilities,
 detected Nmap/TShark availability, selected project metadata, and a bounded recent
 message window to the local Ollama server at 127.0.0.1:11434. The model receives
 no files, screen access, terminal control, or internet access automatically.
@@ -212,20 +211,26 @@ wrong. Only test authorized targets.
   excerpt. These populate a draft; review it and explicitly send.
 - Copy code, stop a response, and save a reply (and its preceding screenshot) to an
   open journal note in the same project. Save the note after reviewing.
-- **Goal** opens the investigation panel. Correct the suggested opening topic, pin facts, record what is missing and set the status. These fields stay with the project chat. The automatic summary shows excerpts of up to four distinct recent questions. It does not establish facts.
+- **Goal** opens the investigation panel. Edit the objective, environment, confirmed findings, constraints, previous attempts, missing evidence and status. Short first-person comments such as “I already tried Settings” can update attempts or constraints. Check those entries for mistakes. The automatic topic summary shows up to four recent questions. Only you edit confirmed findings.
 - **Guided** is the default for plain-language findings and one next step. Use **Quick** for a short answer or **Technical** for depth. Click a Technical details or Glossary section to expand it when provided. The model can still deviate from these instructions.
-- The default context is 8,192 tokens with a maximum of 2,048 reply tokens. On a memory-constrained Mac, choose **Goal → Context → 4K** for shorter requests and replies. Quick uses up to 512 reply tokens. Replies stream a line at a time, then display formatted headings, tables, lists and code. Links and model HTML are inert.
+- **Settings** controls the local model, experience level, length, terminology, context size, project memory, reference lookup, source display and performance details. A project without a saved chat starts at 4K on Macs with at most 8 GB of RAM and 8K otherwise. Existing chats retain their saved choice. Use **Settings → Context window → 4K** to reduce memory use. Short answers have a 384-token cap, Quick up to 512 and other answers up to 1,024 at 4K or 2,048 at 8K.
+- Turn off **Use project memory** to exclude prior messages, investigation fields and project metadata from the next model prompt. The chat still saves to disk. Local safety checks can still inspect recent messages. New chat clears the stored conversation and investigation while preserving preferences.
+- A progress indicator shows drafting and revision. The complete draft is checked before display. HTML and links inside model output stay inert. A revised, rejected or incomplete reply cannot propose an agent action.
 - Chat retains up to 30 messages subject to an attachment size budget. Long inputs use the beginning and end with an omission marker. Only a screenshot attached to the current request is sent. An interrupted answer is labeled and excluded from model history and agent proposals.
-- A short opening question can become your initial goal. **New chat** clears the investigation and messages but keeps the style and context preference. Version 1.6 reads 1.5 history and updates its file format on save. Back up the project before upgrading if you plan to return to 1.5.
+- A short opening question can become the editable goal. Back up important projects before upgrading if you plan to reopen them in an older version.
 - **Journal → Review selection** and **Project sidebar → Scans → Review in AI** stage text for review. A completed report can include counts from its structured data. Saved reports use a recognized footer if available. Packet summaries count only displayed rows. Terminal selections include only highlighted text. Verify the draft and remove sensitive details before sending.
-- CyberChest has local guidance for common missing-command errors and for questions that confuse host reachability with Wi-Fi membership. These checks are narrow. They cannot verify every model claim or determine whether a command is appropriate. No additional privileges are granted.
 - Right-click selected text to copy it. Editable areas offer the system editing menu. Review clipboard contents before pasting in Terminal, where a newline may run a command. Use **×** or **Escape** to close an app dialog before submitting.
 
-### Wi-Fi questions in 1.6.1
+### Reviewing an answer in 1.7
 
-Ask **Which devices are connected to my Wi-Fi?** to get directions to the current client list for a router you manage. A reachability report cannot prove that a device is a wireless client. If the menu labels differ, share the router brand and visible menu names only.
+![Project chat settings and searchable references in the desktop test](docs/ai-settings-1.7.png)
 
-Ask **Which interface is Wi-Fi on my Mac?** for a separate read-only check. In Terminal, `/usr/sbin/networksetup -listallhardwareports` lists hardware ports. Read **Device** immediately below **Hardware Port: Wi-Fi**. Being listed does not prove the adapter is connected. Keep the rest of the output private.
+- **AI interpretation** identifies an answer from the selected local model. **CyberChest · System notice** identifies an app message. Older chat entries may have no recorded source.
+- In **Settings → Browse local references**, search the bundled notes. When enabled, keyword matching selects up to three notes for a prompt. **Local references supplied** shows which ones the model received. Source URLs are available to copy. The app does no live web search for this feature. A supplied reference does not verify the answer.
+- If the reply repeats prior advice, ignores a known constraint or makes a recognized unsupported claim, the app can request one revision. Some unsafe instructions are withheld immediately. A notice explains when a draft was withheld. These checks can miss errors and can also reject a useful response.
+- For example, a radio channel describes a frequency. It cannot identify the devices currently connected to Wi-Fi. A hardware-port listing identifies an adapter. A lease or reachability total alone cannot establish wireless membership. If access is unavailable, record it in **Goal → Constraints**.
+- **Show performance** adds optional local timing, token counts, generation speed and loaded model size when available. First token measures generation before review. Total includes any revision. Loaded model size comes from Ollama and excludes other memory use.
+- Developers can run `npm run benchmark:ai` with Ollama running. It tests the first two installed models sequentially, or supply installed names after `--`. Each run uses five synthetic 4K questions and prints JSON. The score gives 30 points for a factual question, 20 for a constraint, 15 each for following a format and interpreting evidence, 10 for clarity and up to 10 for performance. Withheld replies receive no content points. Use `--show` to inspect the actual answers. Pattern checks are approximate and the questions are too few to estimate general accuracy.
 
 The Nmap tab rejects random targets. Chat hides previously generated suggestions with the random-target option. Review any material copied out of the app separately. These checks do not control commands you type or paste directly into Terminal.
 
@@ -293,12 +298,10 @@ text-only aggregate, not a bundled evidence archive; retain the project folder.
 
 ### Release status
 
-The Apple Silicon 1.6.0 preview DMG is built by GitHub Actions when the version
+The Apple Silicon 1.7.0 preview DMG is built by GitHub Actions when the version
 tag is pushed. When that build passes, the DMG and SHA-256 checksum are attached
-to the [1.6.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.6.0).
-The 1.6.0 release passed packaged desktop testing on the hosted runner and installer signature checks; installation on a separate end-user Mac remains to be verified. This update does not embed
-the AI weights in the DMG; Ollama is the local runtime and the setup script
-downloads weights on the user's machine.
+to the [1.7.0 preview release](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.7.0).
+The workflow tests the packaged desktop with a simulated Ollama endpoint. Installation on a separate end-user Mac remains unverified. Model weights are separate from the DMG. The setup script downloads them for Ollama on the user’s machine.
 
 To verify the new desktop workflow using an isolated Electron profile and mocked
 Ollama response, run `npm run test:desktop:ai` in a graphical session. The unit

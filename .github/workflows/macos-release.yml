@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing version tag to build (for example v1.6.0)'
+        description: 'Existing version tag to build (for example v1.7.0)'
         required: true
         type: string
       runner:
@@ -84,9 +84,11 @@ jobs:
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
           Apple Silicon macOS preview build. The application is ad-hoc signed for integrity, not signed with an Apple Developer ID certificate and not notarized. The build checks nested signatures on the packaged application and inside the mounted DMG before publishing. macOS may still require an explicit Privacy & Security approval from users who trust and verify this preview. Do not disable Gatekeeper. The workflow also tests a disposable packaged desktop session with mocked Ollama and an approved macOS diagnostic. End-user installation on a separate Mac remains unverified.
 
-          **1.6.0 Guided investigations** adds project chat goals, three response styles, formatted streaming replies, evidence summaries, right-click editing and dialog fixes. In AI Assistant, click Goal to edit memory or choose a smaller 4K context. The default is 8K.
+          **1.7.0 Local assistant and evidence review** adds editable investigation memory, a searchable offline reference library, reply origin labels and optional performance details. In AI Assistant, use Goal to record constraints and Settings to select the model, response style, context and memory preferences. New chats on Macs with 8 GB or less start at 4K. Existing chats keep their saved size.
 
-          Save your work and quit CyberChest before replacing the app in Applications. This build reads 1.5 chat histories and updates their format on save. Back up your project if you need to reopen the chat in 1.5. Existing users with all dependencies installed can skip setup.
+          Ordinary Wi-Fi questions go to the selected local model. CyberChest checks drafts before display and may request one revision. These checks can still miss errors. Verify technical conclusions independently. Turning off project memory excludes earlier context from the model prompt but keeps local chat files.
+
+          Save your work and quit CyberChest before replacing the app in Applications. Back up your project if you plan to reopen the chat in an older release. Existing users with all dependencies installed can skip setup.
 
           Install the DMG, then run the following in Terminal to configure Nmap, TShark, capture permissions, Ollama, and the local Qwen 4B model:
 

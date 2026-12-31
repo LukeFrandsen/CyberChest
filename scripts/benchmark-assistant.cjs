@@ -16,15 +16,16 @@ async function evaluate(model) {
   const results=[];let score=0;
   for(const [category,weight,question,memory,test] of suite){
     let meta;
+    const started=Date.now();
     try{
       const content=await chat({model,releaseAfter:category==='clarity',context:{platform:'darwin',version:require('../package.json').version,activeTab:'ai',memory:{...memory,contextSize:4096,metrics:true}},
         messages:[{role:'user',content:question}],signal:AbortSignal.timeout(120000),onFinish:r=>meta=r.meta});
       const ok=meta.origin==='model'&&test(content);
       const withheld=meta.origin==='system';
       if(ok)score+=weight;
-      results.push({category,ok,withheld,elapsed:meta.elapsed,first:meta.first,size:meta.size,rate:meta.rate,revised:meta.revised});
+      results.push({category,ok,withheld,elapsed:meta.elapsed??Date.now()-started,first:meta.first,size:meta.size,rate:meta.rate,revised:meta.revised});
       if(process.argv.includes('--show'))console.error(category,content.slice(0,900));
-    }catch(error){results.push({category,ok:false,error:error.message});}
+    }catch(error){results.push({category,ok:false,elapsed:Date.now()-started,error:error.message});}
   }
   const median=key=>{const values=results.map(r=>r[key]).filter(Number.isFinite).sort((a,b)=>a-b);return values[Math.floor(values.length/2)]};
   const elapsed=median('elapsed'),size=median('size');

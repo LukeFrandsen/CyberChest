@@ -24,6 +24,8 @@ function prepare(history,memory){
   const noRouter=(constraints+'\n'+text).split(/[.!?\n]/).some(t=>router.test(t)&&blockedAccess.test(t));
   const interpretation=/\b(?:can I (?:tell|establish|determine|conclude|confirm)|what (?:is|are|does|do)|explain|does|which|is there|is a|meaning|why|indicate|evidence)\b/i.test(text)
     && !/\b(?:how (?:can|do|to|should)|steps|instructions|walk me through|what (?:should|can) I|fix this|next step)\b/i.test(text);
+  const evidenceOnly=interpretation && (facts.length>0 || noRouter || refs.some(r=>['wireless','mac','leases','tcp','privacy','evidence','shell'].includes(r.id)))
+    && !/\b(?:cyberchest|journal|tab|settings|button|installed|agent|project|features|tools|capabilities)\b/i.test(text);
   const guidance=[
     'Only help with defensive work, safe local troubleshooting, legitimate administration and interpreting authorized evidence. Never facilitate data theft, intrusive reconnaissance, exploitation or evading controls. Never suggest commands for network discovery or intercepting traffic.',
     'Distinguish a general explanation from a verified observation. Give a short reason when information is insufficient. Never invent UI, settings, addresses, device names, flags or a channel. A radio channel is never a network target. No channel is needed for Nmap.',
@@ -36,7 +38,7 @@ function prepare(history,memory){
     facts.length?'Base your answer on these observations: '+facts.join(' '):'',
     noRouter?'Access to the router is unavailable. Only describe what the supplied data proves and what remains unknown.':''
   ].filter(Boolean).join('\n');
-  return {refs,facts,noRouter,guidance,interpretation};
+  return {refs,facts,noRouter,guidance,interpretation,evidenceOnly};
 }
 function similar(a,b){
   const normalize=t=>t.toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();
@@ -56,7 +58,8 @@ function unsupportedWirelessClaim(value){
   return clauses.some(line=>{
     if(/channelio\b/i.test(line) && (!/\b(?:not|cannot|no|never|doesn.t|isn.t|unrelated)\b/i.test(line) ||
        /\b(?:check|includes?|set|read|confirm|find|look for|using)\b.{0,90}channelio/i.test(line)))return true;
-    if(/\b(?:local network database|network manager|system (?:settings )?→ wi-fi)\b/i.test(line)&&/\b(?:count|client|devices|association)\b/i.test(line))return true;
+    if(/\b(?:(?:local )?network(?:.s management)? database|network manager|system (?:settings )?→ wi-fi)\b/i.test(line)&&/\b(?:count|client|devices|association)\b/i.test(line))return true;
+    if(/\b(?:saved network|scan result|reachability (?:count|total))\b.{0,65}\b(?:can|will) (?:show|reveal|tell|determine|prove|give|identify)\b.{0,55}\b(?:associated|wi-fi|wireless|connected|how many)\b/i.test(line))return true;
     if(/\b(?:cannot|can.t|isn.t|doesn.t|not|never|insufficient|incomplete|unrelated)\b/i.test(line))return false;
     return /\b(?:device count|how many|connected (?:clients|devices)|wireless (?:clients|membership)|association (?:records?|table))\b.{0,100}\b(?:lease|dhcp|hardware port|local network database)\b|\b(?:lease list|dhcp leases?|hardware ports?)\b.{0,68}\b(?:prove|show|confirm|identify|determine|list|reveal)\w*\b.{0,38}\b(?:connected|membership|client count)\b/i.test(line);
   });
@@ -71,6 +74,8 @@ function review(reply,history,plan,context) {
     return fail('No such feature exists in CyberChest. Answer in one sentence without mentioning any UI.');
   if(unsupportedWirelessClaim(reply))
     return fail('Limit the answer to direct observations. Omit all steps and examples. A hardware listing, interface flag or address lease cannot establish current wireless membership or a radio channel.');
+  if(plan.evidenceOnly && /\b(?:open|check|click|choose|run|navigate|launch|enter|select)\b.{0,60}\b(?:settings|menu|screen|tab|button|panel|command|tool|app|terminal)\b/i.test(text))
+    return fail('Omit all procedures. Explain only the given evidence.');
   if(plan.interpretation && /\b(?:please (?:provide|share|send)|you.ll need to|you (?:should|can) (?:check|use|try|run|open)|to (?:verify|check|confirm), (?:open|check|use|run))\b/i.test(text))
     return fail('Answer the interpretation question in one sentence. Stop before any advice, examples or requests for data.');
   if(plan.noRouter && (/^(yes|certainly|absolutely)\b/i.test(text.trim()) && /(?:count|total|clients?)/i.test(q) ||

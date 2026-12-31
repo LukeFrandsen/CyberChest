@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0 — Local assistant and evidence review
+
+- Ordinary Wi-Fi questions now reach the selected local model. Remove the fixed answers from the local 1.6.1 build. Label model interpretations, older replies and system notices separately.
+- Edit environment, confirmed findings, constraints and attempts in Goal. Recognize short corrections and keep individual project settings separate. Disable prior context without deleting saved chats.
+- Search 11 bundled reference notes, see which notes went to the model and inspect optional timing, usage and memory details. New chats on Macs with 8 GB or less start at 4K.
+- Check full drafts for repeated advice, unsupported claims, unsafe instructions and unavailable steps. Show progress while the app checks an answer and allow at most one revision. Preserve explicit approvals for agent actions.
+- Add a local benchmark with five synthetic questions, desktop coverage for settings and sources, and regression tests for context, evidence, privacy and safety. Model responses can still be wrong.
+
 ## 1.6.1 — Wi-Fi guidance and command safety
 
 - Answer common wireless client questions from the first message. Explain where to find the online wireless client list in a router or mesh app.

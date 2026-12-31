@@ -101,3 +101,13 @@ test('short corrections can refer to the preceding router step without saving th
   assert.equal(prepare([user('What does this mean?')],memory).noRouter,true);
   assert.equal(prepare([user('I have no administrator rights on this Mac.')],inv.preferences()).noRouter,false);
 });
+test('interpretation prompts avoid unrelated tool instructions and cannot cause proposals',async()=>{
+  const mock=fixture(['The radio frequency cannot determine how many clients are connected.']);
+  const response=await mock.run([user('Does a radio channel show the device count?')]);
+  assert.equal(response.finish.filtered,true);
+  assert.equal(response.meta.origin,'model');
+  assert.doesNotMatch(mock.calls[0].messages[0].content,/Nmap tab|configure_nmap|Journal tab/);
+  assert.match(mock.calls[0].messages[0].content,/Radio channels/);
+  const {unsupportedWirelessClaim}=require('../reply-review');
+  assert.equal(unsupportedWirelessClaim('Only a saved network entry can reveal how many devices are associated.'),true);
+});
