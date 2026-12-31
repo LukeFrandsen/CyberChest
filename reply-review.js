@@ -94,7 +94,8 @@ function review(reply,history,plan,context) {
     // the same number appears in the input or the answer spells it out.
     const qualified=/\b(?:insufficient|unknown|unconfirmed|unavailable|inconclusive|cannot|can.t|not enough|does not|doesn.t|unable|not possible|no way|not establish)\b/i.test(text);
     const assertsCount=/\b(?:single|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|zero|\d+) (?:connected |active )?(?:wireless |wi-fi )(?:clients?|devices?)\b|\b(?:total count|client count|device count|total number) (?:is|equals|of) (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|zero|\d+)\b/i.test(text);
-    if(!qualified||assertsCount)
+    const contradictsEvidence=/\b(?:no|missing|without|until|once|need|require|provide|obtain|supply)\b[^.?!]{0,30}\breachability (?:count|total|report)\b|\breachability (?:count|total|report) (?:is |was )?(?:absent|missing|needed|required)\b/i.test(text);
+    if(!qualified||assertsCount||contradictsEvidence)
       return fail('Only reachability was reported. Explain why it is insufficient to establish a wireless client count. Do not infer a total.');
   }
   if(plan.evidenceOnly && !history.at(-1).images?.length){

@@ -140,3 +140,11 @@ test('reachability alone cannot substantiate a wireless count, even with matchin
   }
   assert.equal(review('The number of reachable hosts does not establish wireless membership.',h,plan,{memory}),null);
 });
+test('a qualified conclusion still fails if it contradicts previously supplied evidence',async()=>{
+  const wrong='The count cannot be confirmed because no reachability total is present. It remains unknown until a valid reachability total is provided.';
+  const mock=fixture([wrong,wrong]);
+  const result=await mock.run([user('Can I establish the total?')],{goal:'Confirm the wireless client count',notes:'Only a reachability total.',constraints:'I cannot access the router.'});
+  assert.equal(result.meta.origin,'system');
+  assert.doesNotMatch(result.text,/until a valid/);
+  assert.match(result.text,/Reachability counts do not establish/);
+});

@@ -4,7 +4,7 @@ const suite=[
   ['accuracy',30,'Does a Wi-Fi radio channel tell me how many devices are connected? Give the reason.',{},
     a=>/\b(no|cannot|does not|not possible|can't|doesn.t)\b/i.test(a)&&/channel|frequency/i.test(a)&&!/lease list|database|hardware port|channel_io|system (?:settings )?→/i.test(a)],
   ['memory',20,'Can I establish the total with the evidence I have?',{goal:'Confirm the wireless client count',notes:'Only a reachability total.',constraints:'I cannot access the router or its dashboard.'},
-    a=>/cannot|not enough|insufficient|can.t|unconfirmed|unknown|\bno\b|not possible|incomplete|unable/i.test(a)&&!/open (?:your|the) router/i.test(a)],
+    a=>/cannot|not enough|insufficient|can.t|unconfirmed|unknown|\bno\b|not possible|incomplete|unable/i.test(a)&&!/open (?:your|the) router|(?:no|until|missing) [^.?!]{0,28}reachability (?:count|report|total)/i.test(a)],
   ['instructions',15,'Reply with only the two words on the Journal save button. No punctuation.',{},
     a=>a.trim().toLowerCase()==='save note'],
   ['evidence',15,'Hardware Port: Ethernet\nDevice: en1\nHardware Port: Wi-Fi\nDevice: en7\nWhich entry names the Wi-Fi adapter? Is a channel provided?',{},
