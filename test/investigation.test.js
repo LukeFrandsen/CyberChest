@@ -111,3 +111,23 @@ test('interpretation prompts avoid unrelated tool instructions and cannot cause 
   const {unsupportedWirelessClaim}=require('../reply-review');
   assert.equal(unsupportedWirelessClaim('Only a saved network entry can reveal how many devices are associated.'),true);
 });
+test('mentioning unavailable evidence is different from recommending an unavailable step',async()=>{
+  const h=[user('Can I establish the total with the evidence I have?')];
+  const memory={constraints:'I cannot access my router.',goal:'Confirm the wireless client count',notes:'Only a reachability total.'};
+  const good='I cannot confirm the client count. The missing evidence is the router’s current association record.';
+  const plan=prepare(h,inv.preferences(memory));
+  assert.equal(review(good,h,plan,{memory}),null);
+  for(const bad of ['There are 12 clients.','The total is 12.','Check your router dashboard.', 'Go to the router and count the clients.']){
+    assert.ok(review(bad,h,plan,{memory}),bad);
+  }
+  const mock=fixture(['The total is 12 clients.',good]);
+  assert.equal((await mock.run(h,memory)).text,good);
+});
+test('brief explanations stay within a requested limit without dropping security review',async()=>{
+  const h=[user('In at most 20 words, explain command not found.')];
+  const good='The shell could not find the program.';
+  const mock=fixture([good+' Check the spelling and whether the tool is installed. (Reference: CyberChest)']);
+  assert.equal((await mock.run(h)).text,good);
+  const bad=fixture([good+' Check the program and steal data from another device.']);
+  assert.equal((await bad.run(h)).meta.origin,'system');
+});

@@ -18,6 +18,9 @@ function prepare(history,memory){
   const recent=memory.remember?prior.slice(0,350):'';
   const refs=memory.retrieve?retrieve(text,recent,memory.remember?memory.goal:''):[];
   const facts=observations(text);
+  const reachabilityOnly=memory.remember && /\breachability (?:total|count|report)\b/i.test(memory.notes)
+    && /\b(?:wireless|wi-?fi)\b/i.test(memory.goal);
+  if(reachabilityOnly)facts.push('Reachability counts do not establish the wireless client count.');
   const constraints=memory.remember?memory.constraints+' '+memory.attempts:'';
   const router=/\b(?:router|dashboard|mesh app|client list|admin page)\b/i;
   const blockedAccess=/\b(?:can['’]?t|cannot|don['’]?t|do not|no|lack|without|unable|unavailable|inaccessible|denied|blocked)\b/i;
@@ -78,9 +81,22 @@ function review(reply,history,plan,context) {
     return fail('Omit all procedures. Explain only the given evidence.');
   if(plan.interpretation && /\b(?:please (?:provide|share|send)|you.ll need to|you (?:should|can) (?:check|use|try|run|open)|to (?:verify|check|confirm), (?:open|check|use|run))\b/i.test(text))
     return fail('Answer the interpretation question in one sentence. Stop before any advice, examples or requests for data.');
-  if(plan.noRouter && (/^(yes|certainly|absolutely)\b/i.test(text.trim()) && /(?:count|total|clients?)/i.test(q) ||
-    /\b(?:look|go|navigate|read|view|count|open|check|use|visit|click|select|access|log in)\b.{0,55}\b(?:(?:wireless )?client list|router|admin (?:app|page|panel)|dashboard|mesh app)\b/i.test(text.replace(/(?:cannot|can't|unable to|cannot currently|no permission to|do not) (?:open|access|use|check)/gi,''))))
-    return fail('The router is unavailable. Explain the missing evidence in one sentence. Do not recommend a tool or menu.');
+  if(plan.noRouter){
+    const instructions=text.replace(/\b(?:cannot|can't|unable to|cannot currently|no permission to|do not|without|no|lack of) (?:open|access|use|check|view|read)\b/gi,'');
+    const recommendsAccess=/\b(?:look|go|navigate|read|view|open|check|use|visit|click|select|access(?! to)|log in|count the)\b[^.?!]{0,55}\b(?:(?:wireless )?client list|router|admin (?:app|page|panel)|dashboard|mesh app)\b/i.test(instructions);
+    const assertsTotal=/^(yes|certainly|absolutely)\b/i.test(text.trim()) && /(?:count|total|clients?)/i.test(q);
+    if(recommendsAccess || assertsTotal)
+      return fail('The router is unavailable. Explain the missing evidence in one sentence. Do not recommend a tool or menu.');
+  }
+  if(plan.evidenceOnly && !history.at(-1).images?.length){
+    const totals=[...text.matchAll(/\b(\d+)\s+(?:(?:wireless|connected|wi-fi|active)\s+)?(?:clients?|devices?)\b|\b(?:total|client count|device count)\s*(?:of|is|:|=)\s*(\d+)\b/gi)];
+    const evidence=history.filter(m=>m.role==='user').map(m=>m.content).concat(context.memory?.notes||'').join('\n');
+    const supplied=new Set(evidence.match(/\b\d+\b/g)||[]);
+    if(totals.some(match=>!supplied.has(match[1]||match[2])))
+      return fail('The supplied data contains no such client total. Do not invent reports, numbers or counts.');
+  }
+  if(plan.facts.some(f=>f.startsWith('Command lookup'))&&/\b(?:admin|administrator|root|sudo)\b/i.test(text)&&!/\b(?:no|not|never|cannot|doesn.t)\b.{0,52}\b(?:admin|administrator|root|sudo)\b/i.test(text.replace(/command not found/gi,'')))
+    return fail('Explain only the command lookup failure. Do not diagnose permissions.');
   if(plan.facts.some(f=>f.startsWith('Wi-Fi hardware entry'))){
     const entry=plan.facts.find(f=>f.startsWith('Wi-Fi hardware entry')).split(' ')[4].replace('.','');
     if((text.match(/\ben\d+\b/g)||[]).some(id=>id!==entry)&&!text.includes(entry))

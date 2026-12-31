@@ -235,7 +235,20 @@ async function chat({model,messages,context,signal,onProgress,onFinish,releaseAf
     if(/\bno punctuation\b/i.test(current.at(-1).content) && reply.trim().split(/\s+/).length<=4){
       reply=reply.trim().replace(/[.!?]+$/,'');
     }
-    const issue=review(reply,current,plan,active);
+    let issue=review(reply,current,plan,active);
+    // Keep the reviewed explanation when a brief answer ends with a model-written
+    // reference appendix or an unrequested troubleshooting checklist. Never
+    // shorten executable content, unsafe output or an incomplete stream.
+    if(plan.evidenceOnly && (!issue||issue.retry) && !finish.incomplete && !/[`{}]/.test(reply)){
+      let concise=reply.trim().replace(/\s*\(References?:[^()]{1,800}\)\s*$/i,'').trim();
+      if(/\b(?:at most|under|no more than) \d{1,3} words\b/i.test(current.at(-1).content)){
+        concise=concise.split(/(?<=[.!?])\s+(?=(?:Check |Try |To troubleshoot, |Next steps?:))/)[0];
+      }
+      if(concise && concise!==reply.trim()){
+        reply=concise;
+        issue=review(reply,current,plan,active);
+      }
+    }
     if(issue){
       if(!issue.retry || pass || finish.incomplete){
         const summary=!issue.retry?'Unsafe or unverified instructions were removed.':
