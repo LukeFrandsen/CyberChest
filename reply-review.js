@@ -18,8 +18,9 @@ function prepare(history,memory){
   const recent=memory.remember?prior.slice(0,350):'';
   const refs=memory.retrieve?retrieve(text,recent,memory.remember?memory.goal:''):[];
   const facts=observations(text);
-  const reachabilityOnly=memory.remember && /\breachability (?:total|count|report)\b/i.test(memory.notes)
-    && /\b(?:wireless|wi-?fi)\b/i.test(memory.goal);
+  const reachabilityOnly=/\b(?:reachability (?:total|count|report)|hosts? up|reachable hosts?)\b/i.test(text+' '+(memory.remember?memory.notes:''))
+    && /\b(?:wireless|wi-?fi)\b/i.test(text+' '+(memory.remember?memory.goal:''))
+    && !/\b(?:confirmed (?:wireless|wi-?fi) (?:clients?|devices?)|association records? (?:show|confirm))\b/i.test(text+' '+(memory.remember?memory.notes:''));
   if(reachabilityOnly)facts.push('Reachability counts do not establish the wireless client count.');
   const constraints=memory.remember?memory.constraints+' '+memory.attempts:'';
   const router=/\b(?:router|dashboard|mesh app|client list|admin page)\b/i;
@@ -41,7 +42,7 @@ function prepare(history,memory){
     facts.length?'Base your answer on these observations: '+facts.join(' '):'',
     noRouter?'Access to the router is unavailable. Only describe what the supplied data proves and what remains unknown.':''
   ].filter(Boolean).join('\n');
-  return {refs,facts,noRouter,guidance,interpretation,evidenceOnly};
+  return {refs,facts,noRouter,guidance,interpretation,evidenceOnly,reachabilityOnly};
 }
 function similar(a,b){
   const normalize=t=>t.toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();
@@ -87,6 +88,14 @@ function review(reply,history,plan,context) {
     const assertsTotal=/^(yes|certainly|absolutely)\b/i.test(text.trim()) && /(?:count|total|clients?)/i.test(q);
     if(recommendsAccess || assertsTotal)
       return fail('The router is unavailable. Explain the missing evidence in one sentence. Do not recommend a tool or menu.');
+  }
+  if(plan.reachabilityOnly && /\b(?:how many|devices?|clients?|count|total)\b/i.test(q)){
+    // A reachable host count is not a wireless association count, even if
+    // the same number appears in the input or the answer spells it out.
+    const qualified=/\b(?:insufficient|unknown|unconfirmed|unavailable|inconclusive|cannot|can.t|not enough|does not|doesn.t|unable|not possible|no way|not establish)\b/i.test(text);
+    const assertsCount=/\b(?:single|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|zero|\d+) (?:connected |active )?(?:wireless |wi-fi )(?:clients?|devices?)\b|\b(?:total count|client count|device count|total number) (?:is|equals|of) (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|zero|\d+)\b/i.test(text);
+    if(!qualified||assertsCount)
+      return fail('Only reachability was reported. Explain why it is insufficient to establish a wireless client count. Do not infer a total.');
   }
   if(plan.evidenceOnly && !history.at(-1).images?.length){
     const totals=[...text.matchAll(/\b(\d+)\s+(?:(?:wireless|connected|wi-fi|active)\s+)?(?:clients?|devices?)\b|\b(?:total|client count|device count)\s*(?:of|is|:|=)\s*(\d+)\b/gi)];

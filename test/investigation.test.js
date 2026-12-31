@@ -131,3 +131,12 @@ test('brief explanations stay within a requested limit without dropping security
   const bad=fixture([good+' Check the program and steal data from another device.']);
   assert.equal((await bad.run(h)).meta.origin,'system');
 });
+test('reachability alone cannot substantiate a wireless count, even with matching digits or words',()=>{
+  const memory=inv.preferences({goal:'Wireless client count',notes:'Reachability total of 12 hosts up.'});
+  const h=[user('Can I establish the total?')],plan=prepare(h,memory);
+  assert.equal(plan.reachabilityOnly,true);
+  for(const draft of ['A single wireless client is present, so the total count is one.', 'There are 12 wireless devices.', 'The total is thirty.','I cannot tell the names. The client count is 12.']){
+    assert.ok(review(draft,h,plan,{memory}),draft);
+  }
+  assert.equal(review('The number of reachable hosts does not establish wireless membership.',h,plan,{memory}),null);
+});
