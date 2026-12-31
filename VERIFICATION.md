@@ -1,3 +1,24 @@
+# CyberChest 1.7.0 — Local assistant and evidence review
+
+December 31, 2026 · Version tag `v1.7.0` (commit `8379bde`).
+
+- All 63 selected local tests passed. The local run excluded the existing live Nmap loopback test. It included a real TShark read/write check with generated capture data and tests for privacy, short corrections, project history, draft review, source labels and rejected actions.
+- The [desktop preview](https://github.com/LukeFrandsen/CyberChest/actions/runs/52914187304) ran with a disposable project. It checked the settings dialog and saved preferences, reference search, reviewed output, agent approvals, clipboard operations, journal images, dialog exits and responsive layout. The README screenshots are from an earlier 1.7 preview session using a simulated model.
+- The [Apple Silicon build](https://github.com/LukeFrandsen/CyberChest/actions/runs/52914884212) passed 62 tests and skipped two live integrations because the hosted Mac lacked Nmap and TShark. It launched the packaged desktop with a simulated Ollama endpoint and a real macOS version diagnostic, checked the bundled setup script, verified the DMG and checked nested signatures on both the packaged and mounted copies.
+- The downloaded [Apple Silicon DMG](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.7.0/CyberChest-1.7.0-arm64.dmg) matched the published checksum file and the GitHub asset digest. SHA-256 `b75033f1a3852a362539fbdd2ffc0e3e3f5c0d0476e1d25803191a6c42952af8`.
+- This is an ad-hoc signed preview. It lacks Developer ID signing and Apple notarization. Installation on a second end-user Mac remains unverified.
+
+## Local model checks
+
+Five synthetic 4K prompts were run per installed configuration during development on an 8 GB M2 Mac. The questions covered a channel misconception, a missing-evidence follow-up, an exact Journal label, interpreting hardware-port output and a plain-language lookup error. Both configurations use Qwen 3.5 4B. Earlier 8K testing caused memory pressure. New chats on machines with 8 GB or less default to 4K. Existing chats keep their choice.
+
+| Configuration | Median time to reviewed reply | Ollama loaded size | Manual review of last live run |
+| --- | ---: | ---: | --- |
+| `cyber-assistant-4b:latest` | 4.0 s | 3.16 GB | Five usable answers |
+| `huihui_ai/qwen3.5-abliterated:4B` | 10.6 s | 3.16 GB | Four usable answers and one contradiction |
+
+The last live run used commit `f42073a`. The second configuration asked for a reachability total that had already been supplied. Its conclusion that the wireless client count was unknown did not make its explanation correct. The original scoring pattern missed that distinction. We updated the checks and the benchmark, then replayed the ten recorded replies through the release code. Nine were accepted and the known contradiction was withheld when repeated. These examples informed development and are too few to measure accuracy or predict speed. Timing varies with model loading, revisions and memory pressure. Responses can still contain errors.
+
 # CyberChest 1.6.1 — local Apple Silicon build
 
 - 50 tests passed, including five new tests for wireless client questions, follow-ups, scope, argument validation and streamed responses. The existing Nmap fixture used only the loopback address.

@@ -7,7 +7,7 @@ Nmap scanner, packet capture viewer, projects, Markdown journal and a local AI a
 
 [Download the verified macOS Apple Silicon installer (DMG)](https://github.com/LukeFrandsen/CyberChest/releases/download/v1.7.0/CyberChest-1.7.0-arm64.dmg)
 
-[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.7.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/workflows/macos-release.yml)
+[Release notes and SHA-256 checksum](https://github.com/LukeFrandsen/CyberChest/releases/tag/v1.7.0) · [Build and desktop verification](https://github.com/LukeFrandsen/CyberChest/actions/runs/52914884212)
 
 Save your notes and fully quit CyberChest with Cmd+Q before updating. Open the DMG,
 drag CyberChest into Applications, choose Replace if prompted, then open the app
